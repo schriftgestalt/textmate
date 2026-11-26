@@ -1,4 +1,5 @@
 #import "WindowController.h"
+#import "FindBar.h"
 #import <OakTextView/src/OakDocumentView.h>
 #import <OakTextView/src/GutterView.h>
 #import <document/src/OakDocument.h>
@@ -1331,6 +1332,9 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 @property (nonatomic) DiffHighlightView* leftDiffHighlightView;
 @property (nonatomic) DiffHighlightView* rightDiffHighlightView;
 @property (nonatomic) NSSplitViewController* splitViewController;
+@property (nonatomic) CompareMateFindBar* findBar;
+@property (nonatomic) NSLayoutConstraint* splitTopAtWindow;
+@property (nonatomic) NSLayoutConstraint* splitTopAtFindBar;
 @property (nonatomic, copy) NSString* leftPath;
 @property (nonatomic, copy) NSString* rightPath;
 @property (nonatomic) BOOL leftDocumentLoaded;
@@ -1448,7 +1452,7 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 		window.title = leftPath && rightPath ? [NSString stringWithFormat:@"%@ ↔ %@", leftPath.lastPathComponent, rightPath.lastPathComponent] : @"CompareMate";
 		window.delegate = self;
 		window.minSize = NSMakeSize(720, 400);
-		window.contentViewController = self.splitViewController;
+		[self installComparisonContent];
 		window.initialFirstResponder = self.leftDocumentView.textView;
 		window.identifier = [NSString stringWithFormat:@"CompareMate.Comparison.%@", NSUUID.UUID.UUIDString];
 		[window setFrameUsingName:FileComparisonFrameAutosaveName];
@@ -1470,6 +1474,64 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 		[self invalidateRestorableState];
 	}
 	return self;
+}
+
+- (void)installComparisonContent {
+	NSViewController* contentController = [[NSViewController alloc] init];
+	NSView* contentView = [[NSView alloc] initWithFrame:self.window.contentView.bounds];
+	contentController.view = contentView;
+	[contentController addChildViewController:self.splitViewController];
+
+	self.findBar = [[CompareMateFindBar alloc] initWithLeftTextView:self.leftDocumentView.textView rightTextView:self.rightDocumentView.textView];
+	self.findBar.hidden = YES;
+	__weak WindowController* weakSelf = self;
+	self.findBar.dismissHandler = ^{ [weakSelf closeFindBar]; };
+
+	NSView* splitView = self.splitViewController.view;
+	OakAddAutoLayoutViewsToSuperview(@[ splitView, self.findBar ], contentView);
+	self.splitTopAtWindow = [splitView.topAnchor constraintEqualToAnchor:contentView.topAnchor];
+	self.splitTopAtFindBar = [splitView.topAnchor constraintEqualToAnchor:self.findBar.bottomAnchor];
+	[NSLayoutConstraint activateConstraints:@[
+		self.splitTopAtWindow,
+		[splitView.leadingAnchor constraintEqualToAnchor:contentView.leadingAnchor],
+		[splitView.trailingAnchor constraintEqualToAnchor:contentView.trailingAnchor],
+		[splitView.bottomAnchor constraintEqualToAnchor:contentView.bottomAnchor],
+		[self.findBar.topAnchor constraintEqualToAnchor:contentView.topAnchor],
+		[self.findBar.leadingAnchor constraintEqualToAnchor:contentView.leadingAnchor],
+		[self.findBar.trailingAnchor constraintEqualToAnchor:contentView.trailingAnchor],
+	]];
+	self.window.contentViewController = contentController;
+}
+
+- (void)closeFindBar {
+	[self.window makeFirstResponder:self.findBar.targetTextView];
+	self.findBar.hidden = YES;
+	self.splitTopAtFindBar.active = NO;
+	self.splitTopAtWindow.active = YES;
+}
+
+- (IBAction)performComparisonFindAction:(id)sender {
+	[self.findBar selectTextView:[self activeDocumentView].textView];
+	switch([sender tag]) {
+		case NSTextFinderActionShowFindInterface:
+		case NSTextFinderActionShowReplaceInterface:
+			self.splitTopAtWindow.active = NO;
+			self.splitTopAtFindBar.active = YES;
+			[self.findBar showReplacing:[sender tag] == NSTextFinderActionShowReplaceInterface];
+			break;
+		case NSTextFinderActionNextMatch:
+		case NSTextFinderActionPreviousMatch:
+			[self.findBar findBackwards:[sender tag] == NSTextFinderActionPreviousMatch];
+			break;
+		case NSTextFinderActionSetSearchString:
+			[self.findBar useSelectionForFind];
+			break;
+	}
+}
+
+- (IBAction)useSelectionForReplace:(id)sender {
+	[self.findBar selectTextView:[self activeDocumentView].textView];
+	[self.findBar useSelectionForReplace];
 }
 
 - (NSButton*)titlebarFileButtonForLeftSide:(BOOL)leftSide
@@ -2046,6 +2108,8 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 		if(firstResponderView == self.leftDocumentView || [firstResponderView isDescendantOf:self.leftDocumentView])
 			return self.leftDocumentView;
 	}
+	if(!self.findBar.hidden && self.findBar.targetTextView == self.rightDocumentView.textView)
+		return self.rightDocumentView;
 	return self.leftDocumentView;
 }
 
@@ -2282,7 +2346,9 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 {
 	if(notification.object == self.leftDocumentView.document || notification.object == self.rightDocumentView.document)
 	{
-		[self updateDocumentState];
+		// The document updates its edited state when the undo group ends.
+		[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(updateDocumentState) object:nil];
+		[self performSelector:@selector(updateDocumentState) withObject:nil afterDelay:0];
 		++self.diffGeneration;
 		self.diffHunks = @[];
 		self.activeDiffHunkIndex = -1;
@@ -2350,6 +2416,7 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 - (void)windowWillClose:(NSNotification*)aNotification
 {
 	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(updateDiff) object:nil];
+	[NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(updateDocumentState) object:nil];
 	[self stopObservingComparedFiles];
 	++self.diffGeneration;
 	[NSNotificationCenter.defaultCenter removeObserver:self];

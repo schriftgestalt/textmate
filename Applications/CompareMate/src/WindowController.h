@@ -9,6 +9,8 @@ extern NSNotificationName const CompareMateIgnoredFileNamesDidChangeNotification
 - (IBAction)copyChangeToRight:(id)sender;
 - (IBAction)saveDocument:(id)sender;
 - (IBAction)saveDocumentAs:(id)sender;
+- (IBAction)performComparisonFindAction:(id)sender;
+- (IBAction)useSelectionForReplace:(id)sender;
 @end
 
 @interface FolderWindowController : NSWindowController <NSWindowRestoration>

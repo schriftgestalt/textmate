@@ -3399,6 +3399,23 @@ static void update_menu_key_equivalents (NSMenu* menu, std::multimap<std::string
 	}
 }
 
+- (BOOL)replaceSelectedMatch:(NSString*)findString withString:(NSString*)replacement options:(find::options_t)options {
+	if(!documentView || documentView->ranges().size() != 1)
+		return NO;
+
+	ng::range_t const selection = documentView->ranges().last().sorted();
+	auto matches = ng::find_all(*documentView, to_s(findString), options, documentView->ranges());
+	auto match = matches.find(selection);
+	if(match == matches.end() || match->first != selection)
+		return NO;
+
+	AUTO_REFRESH;
+	std::string const replacementString = to_s(replacement);
+	documentView->insert(options & find::regular_expression ? format_string::expand(replacementString, match->second) : replacementString, true);
+	_document.matchCaptures = nil;
+	return YES;
+}
+
 - (void)recordSelector:(SEL)aSelector andPerform:(find_operation_t)findOperation withOptions:(find::options_t)extraOptions
 {
 	[self recordSelector:aSelector withArgument:nil];

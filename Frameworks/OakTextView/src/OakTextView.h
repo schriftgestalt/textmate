@@ -1,5 +1,6 @@
 #import "GutterView.h"
 #import <OakAppKit/src/OakView.h>
+#import <OakFoundation/src/OakFindProtocol.h>
 #import <theme/src/theme.h>
 #import <command/src/parser.h>
 #import <oak/debug.h>
@@ -34,7 +35,7 @@ typedef NS_ENUM(NSUInteger, OTVDecorationLayer)
 - (std::map<std::string, std::string>)variables;
 @end
 
-@interface OakTextView : OakView <NSAccessibilityNavigableStaticText, NSStandardKeyBindingResponding>
+@interface OakTextView : OakView <NSAccessibilityNavigableStaticText, NSStandardKeyBindingResponding, OakFindClientProtocol>
 @property (nonatomic) OakDocument* document;
 @property (nonatomic) NSString* themeUUID;
 
@@ -73,6 +74,7 @@ typedef NS_ENUM(NSUInteger, OTVDecorationLayer)
 - (folding_state_t)foldingStateForLine:(NSUInteger)lineNumber;
 
 - (void)updateDocumentMetadata;
+- (BOOL)replaceSelectedMatch:(NSString*)findString withString:(NSString*)replacement options:(find::options_t)options;
 
 - (IBAction)toggleColumnSelection:(id)sender;
 - (IBAction)toggleMacroRecording:(id)sender;

@@ -83,11 +83,12 @@
 				{ /* -------- */ },
 				{ @"Find",
 					.submenu = {
-						{ @"Find…",                  @selector(performTextFinderAction:),      @"f",                                                                        .tag = NSTextFinderActionShowFindInterface    },
-						{ @"Find and Replace…",      @selector(performTextFinderAction:),      @"f", .modifierFlags = NSEventModifierFlagCommand|NSEventModifierFlagOption, .tag = NSTextFinderActionShowReplaceInterface },
-						{ @"Find Next",              @selector(performTextFinderAction:),      @"g",                                                                        .tag = NSTextFinderActionNextMatch            },
-						{ @"Find Previous",          @selector(performTextFinderAction:),      @"G",                                                                        .tag = NSTextFinderActionPreviousMatch        },
-						{ @"Use Selection for Find", @selector(performTextFinderAction:),      @"e",                                                                        .tag = NSTextFinderActionSetSearchString      },
+						{ @"Find…",                  @selector(performComparisonFindAction:), @"f", .tag = NSTextFinderActionShowFindInterface, .target = self    },
+						{ @"Find and Replace…",      @selector(performComparisonFindAction:), @"f", .modifierFlags = NSEventModifierFlagCommand|NSEventModifierFlagOption, .tag = NSTextFinderActionShowReplaceInterface, .target = self },
+						{ @"Find Next",              @selector(performComparisonFindAction:), @"g", .tag = NSTextFinderActionNextMatch, .target = self            },
+						{ @"Find Previous",          @selector(performComparisonFindAction:), @"G", .tag = NSTextFinderActionPreviousMatch, .target = self        },
+						{ @"Use Selection for Find", @selector(performComparisonFindAction:), @"e", .tag = NSTextFinderActionSetSearchString, .target = self      },
+						{ @"Use Selection for Replace", @selector(useSelectionForReplace:), @"E", .target = self },
 						{ @"Jump to Selection",      @selector(centerSelectionInVisibleArea:), @"j"   },
 					}
 				},
@@ -388,6 +389,18 @@
 		[(id)controller saveDocumentAs:sender];
 }
 
+- (IBAction)performComparisonFindAction:(id)sender {
+	NSWindowController* controller = [self activeComparisonWindowController];
+	if([controller isKindOfClass:WindowController.class])
+		[(WindowController*)controller performComparisonFindAction:sender];
+}
+
+- (IBAction)useSelectionForReplace:(id)sender {
+	NSWindowController* controller = [self activeComparisonWindowController];
+	if([controller isKindOfClass:WindowController.class])
+		[(WindowController*)controller useSelectionForReplace:sender];
+}
+
 - (BOOL)validateMenuItem:(NSMenuItem*)menuItem
 {
 	NSWindowController* controller = [self activeComparisonWindowController];
@@ -407,7 +420,7 @@
 	}
 	if(action == @selector(moveChangeToLeft:) || action == @selector(moveChangeToRight:))
 		return isFolderComparison;
-	if(action == @selector(saveDocument:) || action == @selector(saveDocumentAs:))
+	if(action == @selector(saveDocument:) || action == @selector(saveDocumentAs:) || action == @selector(performComparisonFindAction:) || action == @selector(useSelectionForReplace:))
 		return [controller isKindOfClass:WindowController.class];
 	if(action == @selector(nextChange:) || action == @selector(previousChange:))
 		return controller != nil;

@@ -992,6 +992,7 @@
 		BFE4E01A9351C1C99E3166EF /* .gitignore in Resources */ = {isa = PBXBuildFile; fileRef = 56A4D72F2B5959FE0049910C /* .gitignore */; };
 		C04A0001300D000000000001 /* NewComparisonWindow.xib in Resources */ = {isa = PBXBuildFile; fileRef = C04A0001300D000000000002 /* NewComparisonWindow.xib */; };
 		C04A0002300D000000000001 /* SettingsWindowController.mm in Sources */ = {isa = PBXBuildFile; fileRef = C04A0002300D000000000002 /* SettingsWindowController.mm */; };
+		C04A0002300D000000000007 /* FindBar.mm in Sources */ = {isa = PBXBuildFile; fileRef = C04A0002300D000000000008 /* FindBar.mm */; };
 		C04A0002300D000000000004 /* SettingsWindow.xib in Resources */ = {isa = PBXBuildFile; fileRef = C04A0002300D000000000005 /* SettingsWindow.xib */; };
 		C12FA9EC53D2AABED10BE8DF /* OakCommandRefresh.mm in Sources */ = {isa = PBXBuildFile; fileRef = 56A4D8DA2B5959FF0049910C /* OakCommandRefresh.mm */; };
 		C1909A6501E2B8B019A1B54D /* NSSavePanel Additions.mm in Sources */ = {isa = PBXBuildFile; fileRef = 56A4D6E02B5959FE0049910C /* NSSavePanel Additions.mm */; };
@@ -2209,6 +2210,8 @@
 		C04A0001300D000000000002 /* NewComparisonWindow.xib */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.xib; name = NewComparisonWindow.xib; path = en.lproj/NewComparisonWindow.xib; sourceTree = "<group>"; };
 		C04A0002300D000000000002 /* SettingsWindowController.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = SettingsWindowController.mm; sourceTree = "<group>"; };
 		C04A0002300D000000000003 /* SettingsWindowController.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = SettingsWindowController.h; sourceTree = "<group>"; };
+		C04A0002300D000000000008 /* FindBar.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; path = FindBar.mm; sourceTree = "<group>"; };
+		C04A0002300D000000000009 /* FindBar.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = FindBar.h; sourceTree = "<group>"; };
 		C04A0002300D000000000005 /* SettingsWindow.xib */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.xib; name = SettingsWindow.xib; path = en.lproj/SettingsWindow.xib; sourceTree = "<group>"; };
 		C2DCC1836A2FC9F316575FD9 /* AppDelegate.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = AppDelegate.h; sourceTree = "<group>"; };
 		C47D5A3EBAA5F65B20433519 /* libTextMateQuickLookEngine.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libTextMateQuickLookEngine.a; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -4596,6 +4599,8 @@
 				605111C79E5550B65B6529C1 /* AppDelegate.mm */,
 				F033C83A456D00E29D4527EC /* WindowController.h */,
 				085773496819D5B552363928 /* WindowController.mm */,
+				C04A0002300D000000000009 /* FindBar.h */,
+				C04A0002300D000000000008 /* FindBar.mm */,
 				76DAB02BFBB5384976DB690E /* ViewController.h */,
 				1EFDEBAA6741B3596F45FDA2 /* ViewController.mm */,
 				A8471214237C43B7462C105A /* NewComparisonWindowController.h */,
@@ -5938,6 +5943,7 @@
 				5F7AC894F6AB089E76A7E55B /* main.mm in Sources */,
 				BF7CA6574680421F315035E9 /* AppDelegate.mm in Sources */,
 				B0F2A3011BAC90922B9D8199 /* WindowController.mm in Sources */,
+				C04A0002300D000000000007 /* FindBar.mm in Sources */,
 				CD3D17F6A2510CFF4C0A7044 /* ViewController.mm in Sources */,
 				13CE32A5AD42FC1D9C3094A7 /* NewComparisonWindowController.mm in Sources */,
 				C04A0002300D000000000001 /* SettingsWindowController.mm in Sources */,
