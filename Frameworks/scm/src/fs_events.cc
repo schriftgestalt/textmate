@@ -10,12 +10,29 @@ namespace scm
 
 	watcher_t::watcher_t (std::string const& path, std::function<void(std::set<std::string> const&)> const& callback) : path(path), callback(callback), stream(nullptr)
 	{
+#if defined(GNUSTEP)
+		// Linux's statfs has no mount point: it is the highest folder above path on its device.
+		struct stat buf;
+		if(stat(path.c_str(), &buf) != 0)
+			return;
+
+		dev_t device = buf.st_dev;
+		mount_point  = path;
+		for(std::string parent = path::parent(mount_point); parent != mount_point; parent = path::parent(mount_point))
+		{
+			struct stat parentBuf;
+			if(stat(parent.c_str(), &parentBuf) != 0 || parentBuf.st_dev != device)
+				break;
+			mount_point = parent;
+		}
+#else
 		struct statfs buf;
 		if(statfs(path.c_str(), &buf) != 0)
 			return;
 
 		mount_point            = buf.f_mntonname;
 		dev_t device           = buf.f_fsid.val[0];
+#endif
 		std::string devicePath = path::relative_to(path, mount_point);
 
 		FSEventStreamContext contextInfo = { 0, this, nullptr, nullptr, nullptr };
