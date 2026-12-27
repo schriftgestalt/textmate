@@ -2876,6 +2876,8 @@ static NSUInteger DisableSessionSavingCount = 0;
 		[projects addObject:[controller sessionInfoIncludingUntitledDocuments:includeUntitled]];
 
 	NSDictionary* session = @{ @"projects": projects };
+	// Only a backup makes the Session folder, so a new support folder lacks it.
+	[NSFileManager.defaultManager createDirectoryAtPath:[self sessionPath].stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil];
 	return [session writeToFile:[self sessionPath] atomically:YES];
 }
 
