@@ -8,6 +8,8 @@
 	#import <ExceptionHandling/NSExceptionHandler.h>
 	#import <CoreFoundation/CFPlugInCOM.h> // must be loaded before QuickLook.h
 	#import <Quartz/Quartz.h> // includes the private QuickLookUI.h
+	#else
+	#import <QuartzCore/QuartzCore.h> // on macOS, Quartz.h brings it in
 	#endif
 	#import <WebKit/WebKit.h>
 	#import <OakAppKit/src/NSResponder Additions.h>
