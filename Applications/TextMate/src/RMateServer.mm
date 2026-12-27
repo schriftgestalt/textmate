@@ -122,9 +122,12 @@ namespace
 			}
 
 			fcntl(fd, F_SETFD, FD_CLOEXEC);
-			struct sockaddr_un addr = { 0, AF_UNIX };
+			struct sockaddr_un addr = { };
+			addr.sun_family = AF_UNIX;
 			strcpy(addr.sun_path, _socket_path.c_str());
+#if !defined(GNUSTEP) // Linux’s sockaddr_un has no length
 			addr.sun_len = SUN_LEN(&addr);
+#endif
 			if(bind(fd, (sockaddr*)&addr, sizeof(addr)) == -1)
 				OakRunIOAlertPanel("Could not bind to socket:\n%s", _socket_path.c_str());
 			else

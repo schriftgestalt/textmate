@@ -1,10 +1,14 @@
 #ifdef __OBJC__
 	#import <objc/objc-runtime.h>
+	#if !defined(GNUSTEP)
 	#import <AddressBook/AddressBook.h>
+	#endif
 	#import <Cocoa/Cocoa.h>
+	#if !defined(GNUSTEP)
 	#import <ExceptionHandling/NSExceptionHandler.h>
 	#import <CoreFoundation/CFPlugInCOM.h> // must be loaded before QuickLook.h
 	#import <Quartz/Quartz.h> // includes the private QuickLookUI.h
+	#endif
 	#import <WebKit/WebKit.h>
 	#import <OakAppKit/src/NSResponder Additions.h>
 
@@ -38,10 +42,15 @@
 		#define REST_API "https://api.textmate.org"
 	#endif
 #endif
+#if !defined(GNUSTEP)
 #import <AudioToolbox/AudioToolbox.h>
+#endif
 #import <Carbon/Carbon.h>
+#if !defined(GNUSTEP)
 #import <CommonCrypto/CommonDigest.h>
+#endif
 #import <CoreFoundation/CoreFoundation.h>
+#if !defined(GNUSTEP)
 #import <CoreServices/CoreServices.h>
 #import <Security/Security.h>
 #import <ServiceManagement/ServiceManagement.h>
@@ -51,9 +60,12 @@
 #import <machine/byte_order.h>
 
 #import <os/activity.h>
+#endif
 #import <os/log.h>
 
+#if !defined(GNUSTEP)
 #import <AvailabilityMacros.h>
+#endif
 #import <sys/types.h>
 
 #import <aio.h>
@@ -71,7 +83,9 @@
 //#import <glob.h>
 #import <iconv.h>
 #import <libgen.h>
+#if !defined(GNUSTEP)
 #import <malloc/malloc.h>
+#endif
 #import <math.h>
 #import <netdb.h>
 #import <netinet/in.h>
@@ -84,16 +98,22 @@
 #import <stdlib.h>
 #import <string.h>
 #import <sys/errno.h>
+#if !defined(GNUSTEP)
 #import <sys/event.h>
+#endif
 #import <sys/ioctl.h>
 #import <sys/mount.h>
 #import <sys/param.h>
 #import <sys/socket.h>
 #import <sys/stat.h>
+#if !defined(GNUSTEP)
 #import <sys/sysctl.h>
+#endif
 #import <sys/time.h>
 #import <sys/times.h>
+#if !defined(GNUSTEP)
 #import <sys/ucred.h>
+#endif
 #import <sys/un.h>
 #import <sys/wait.h>
 #import <sys/xattr.h>

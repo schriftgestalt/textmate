@@ -57,6 +57,7 @@ std::string to_s (id someObject)
 	return to_s([someObject description]);
 }
 
+#if !defined(GNUSTEP) // GNUstep has no Quartz event services to make key events with.
 static std::string string_for (CGKeyCode key, CGEventFlags flags)
 {
 	CGEventRef event = CGEventCreateKeyboardEvent(NULL, key, true);
@@ -88,12 +89,15 @@ static std::string string_for (CGEventFlags flags)
 	return res;
 }
 
+#endif
+
 static bool is_ascii (std::string const& str)
 {
 	char ch = str.size() == 1 ? str[0] : 0;
 	return 0x20 < ch && ch < 0x7F;
 }
 
+#if !defined(GNUSTEP)
 static char char_for_key_code (CGKeyCode key, bool shift)
 {
 	static std::map<CGKeyCode, char> const RegularMap =
@@ -295,3 +299,52 @@ std::string to_s (NSEvent* anEvent, bool preserveNumPadFlag)
 
 	return string_for(newFlags) + (keyString == NULL_STR ? string_for(key, flags & ~kCGEventFlagMaskControl) : keyString);
 }
+#else
+// GNUstep can’t ask what a key would type with other modifiers, so the
+// heuristic above is decided from what the event typed:
+//
+//	⌃ and ⌘ are always literal, and the key is then the one without them
+//	The numpad modifier is kept for the keys of a standard numpad
+//	⌥ is literal unless it typed a different ASCII character (such as AltGr)
+//	⇧ is literal unless it typed a printable ASCII character other than space;
+//	a lowercase letter typed with ⇧ is upcased
+std::string to_s (NSEvent* anEvent, bool preserveNumPadFlag)
+{
+	NSEventModifierFlags const flags = anEvent.modifierFlags;
+	bool const control = flags & NSEventModifierFlagControl;
+	bool const option  = flags & NSEventModifierFlagOption;
+	bool const shift   = flags & NSEventModifierFlagShift;
+	bool const command = flags & NSEventModifierFlagCommand;
+
+	std::string const plain = to_s(anEvent.charactersIgnoringModifiers);
+	std::string const typed = to_s(anEvent.characters);
+	// What the key typed, unless that is nothing or a control character.
+	bool const typedText    = typed != NULL_STR && !typed.empty() && (unsigned char)typed[0] >= 0x20 && typed[0] != 0x7F;
+	std::string key = control || command || !typedText ? plain : typed;
+
+	bool literalOption = option;
+	if(option && !control && !command && is_ascii(typed) && typed != plain)
+		literalOption = false;
+
+	bool literalShift = shift;
+	if(shift && key.size() == 1 && 0x20 < key[0] && key[0] < 0x7F)
+	{
+		literalShift = false;
+		if(islower(key[0]))
+			key = std::string(1, toupper(key[0]));
+	}
+
+	std::string res = "";
+	if(flags & NSEventModifierFlagNumericPad)
+	{
+		static std::string const numPadKeys = "0123456789=/*-+.,";
+		if(preserveNumPadFlag && numPadKeys.find(plain) != std::string::npos)
+			res += "#";
+	}
+	if(control)       res += "^";
+	if(literalOption) res += "~";
+	if(literalShift)  res += "$";
+	if(command)       res += "@";
+	return res + key;
+}
+#endif

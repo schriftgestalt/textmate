@@ -53,8 +53,12 @@ static int setup_socket ()
 	unlink(kAuthSocketPath);
 
 	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
-	struct sockaddr_un addr = { 0, AF_UNIX, kAuthSocketPath };
+	struct sockaddr_un addr = { };
+	addr.sun_family = AF_UNIX;
+	strcpy(addr.sun_path, kAuthSocketPath);
+#if !defined(GNUSTEP) // Linux’s sockaddr_un has no length
 	addr.sun_len = SUN_LEN(&addr);
+#endif
 	int rc = bind(fd, (sockaddr*)&addr, sizeof(addr));
 	chmod(kAuthSocketPath, S_IRWXU|S_IRWXG|S_IRWXO);
 	assert(rc != -1);

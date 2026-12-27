@@ -8,6 +8,9 @@
 #include <regexp/src/regexp.h>
 #include <regexp/src/format_string.h>
 #include <cf/src/cf.h>
+#if defined(GNUSTEP)
+#include <mntent.h>
+#endif
 
 namespace path
 {
@@ -290,7 +293,7 @@ namespace path
 	{
 		if(CFURLRef url = CFURLCreateFromFileSystemRepresentation(kCFAllocatorDefault, (UInt8 const*)path.data(), path.size(), false))
 		{
-			CFBooleanRef isAlias = nil;
+			CFBooleanRef isAlias = nullptr;
 			if(CFURLCopyResourcePropertyForKey(url, kCFURLIsAliasFileKey, &isAlias, nullptr))
 			{
 				if(CFBooleanGetValue(isAlias))
@@ -415,12 +418,30 @@ namespace path
 		return -1;
 	}
 
+#if !defined(F_GETPATH)
+	// Linux has no F_GETPATH: /proc links each descriptor to its file.
+	static int path_for_fd (int fd, char* buf, size_t size)
+	{
+		char link[64];
+		snprintf(link, sizeof(link), "/proc/self/fd/%d", fd);
+		ssize_t len = readlink(link, buf, size - 1);
+		if(len == -1)
+			return -1;
+		buf[len] = '\0';
+		return 0;
+	}
+#endif
+
 	std::string for_fd (int fd)
 	{
 		for(size_t i = 0; i < 100; ++i)
 		{
 			char buf[MAXPATHLEN];
+#if defined(F_GETPATH)
 			if(fcntl(fd, F_GETPATH, buf) == 0 && fcntl(fd, F_GETPATH, buf) == 0) // this seems to be enough to workaround <rdar://6149247>
+#else
+			if(path_for_fd(fd, buf, sizeof(buf)) == 0)
+#endif
 			{
 				if(access(buf, F_OK) == 0)
 					return std::string(buf);
@@ -574,7 +595,9 @@ namespace path
 		std::string res = "";
 		char buf[8192];
 		ssize_t len;
+#if defined(F_NOCACHE)
 		fcntl(fd, F_NOCACHE, 1);
+#endif
 		while((len = read(fd, buf, sizeof(buf))) > 0)
 			res.insert(res.end(), buf, buf + len);
 		close(fd);
@@ -774,6 +797,19 @@ namespace path
 	{
 		std::vector<std::string> res;
 
+#if defined(GNUSTEP)
+		// Linux has no MNT_DONTBROWSE: list the file systems on a device, which
+		// leaves out /proc, /sys, /dev and the like.
+		if(FILE* mounts = setmntent("/proc/self/mounts", "r"))
+		{
+			while(struct mntent* mnt = getmntent(mounts))
+			{
+				if(strncmp(mnt->mnt_fsname, "/dev/", 5) == 0)
+					res.push_back(mnt->mnt_dir);
+			}
+			endmntent(mounts);
+		}
+#else
 		struct statfs* mnts;
 		int mnt_count = getmntinfo(&mnts, MNT_WAIT); // getfsstat
 		for(int i = 0; i < mnt_count; ++i)
@@ -784,6 +820,7 @@ namespace path
 				continue;
 			res.push_back(path);
 		}
+#endif
 
 		return res;
 	}
@@ -807,6 +844,11 @@ namespace path
 			char* errStr = strerror(errno);
 			std::string message = text::format("Unable to obtain basic system information such as your home folder.\n\ngetpwuid(%d): %s", getuid(), errStr);
 
+#if defined(GNUSTEP)
+			// GNUstep’s CoreFoundation has no CFUserNotification to ask the user to retry.
+			os_log_error(OS_LOG_DEFAULT, "%{public}s", message.c_str());
+			abort();
+#else
 			CFOptionFlags responseFlags;
 			CFUserNotificationDisplayAlert(0 /* timeout */, kCFUserNotificationStopAlertLevel, nullptr /* iconURL */, nullptr /* soundURL */, nullptr /* localizationURL */, CFSTR("Missing User Database"), cf::wrap(message), CFSTR("Retry"), CFSTR("Show Radar Entry"), nil /* otherButtonTitle */, &responseFlags);
 
@@ -827,6 +869,7 @@ namespace path
 					CFRelease(url);
 				}
 			}
+#endif
 		}
 		return entry;
 	}
@@ -836,14 +879,37 @@ namespace path
 		return passwd_entry()->pw_dir;
 	}
 
-	static std::string system_directory (int name, std::string const& file, std::string const& content)
+#if defined(GNUSTEP)
+	// Linux has no per-user temporary and cache folders to ask confstr for.
+	static std::string temp_directory ()
+	{
+		return getenv("TMPDIR") ?: "/tmp";
+	}
+
+	static std::string cache_directory ()
+	{
+		char const* xdg = getenv("XDG_CACHE_HOME");
+		std::string const res = xdg && *xdg == '/' ? xdg : home() + "/.cache";
+		mkdir(res.c_str(), S_IRWXU);
+		return res;
+	}
+#else
+	static std::string confstr_directory (int name)
 	{
 		std::string str(128, '\0');
 		size_t len = confstr(name, &str[0], str.size());
 		if(0 < len && len < 128) // if length is 128 the path was truncated and unusable
 				str.resize(len - 1);
 		else	str = getenv("TMPDIR") ?: "/tmp";
+		return str;
+	}
 
+	static std::string temp_directory ()  { return confstr_directory(_CS_DARWIN_USER_TEMP_DIR); }
+	static std::string cache_directory () { return confstr_directory(_CS_DARWIN_USER_CACHE_DIR); }
+#endif
+
+	static std::string system_directory (std::string str, std::string const& file, std::string const& content)
+	{
 		if(file != NULL_STR)
 		{
 			str = join(str, std::string(getprogname() ?: "untitled") + "_" + file + ".XXXXXX");
@@ -872,12 +938,12 @@ namespace path
 
 	std::string temp (std::string const& file, std::string const& content)
 	{
-		return system_directory(_CS_DARWIN_USER_TEMP_DIR, file, content);
+		return system_directory(temp_directory(), file, content);
 	}
 
 	std::string cache (std::string const& file)
 	{
-		return system_directory(_CS_DARWIN_USER_CACHE_DIR, file, NULL_STR);
+		return system_directory(cache_directory(), file, NULL_STR);
 	}
 
 	std::string desktop ()

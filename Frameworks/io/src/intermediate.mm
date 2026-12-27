@@ -22,6 +22,17 @@ __attribute__ ((format (printf, 1, 2))) static std::string format_error (char co
 	return str;
 }
 
+#if defined(GNUSTEP)
+// Linux can swap two names (renameat2’s RENAME_EXCHANGE) but not the data of
+// two files, which would keep the destination’s metadata. Report it as not
+// supported so the destination’s metadata is copied and the file renamed.
+static int exchangedata (char const*, char const*, unsigned int)
+{
+	errno = ENOTSUP;
+	return -1;
+}
+#endif
+
 static bool swap_and_unlink (std::string const& src, std::string const& dst, std::string& errorMsg)
 {
 	ASSERT_EQ(access(src.c_str(), F_OK), 0);

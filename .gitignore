@@ -7,3 +7,5 @@ vendor/prebuilt/x86_64/
 vendor/prebuilt/sparsehash-native/
 vendor/prebuilt/include/
 .DS_Store
+# ProjectCenter’s GNUstep builds
+Applications/*/build/
