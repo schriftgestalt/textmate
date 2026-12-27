@@ -3,7 +3,9 @@
 
 /* CrashReporter info */
 char const* __crashreporter_info__ = nullptr;
+#if !defined(GNUSTEP) // A Mach-O directive, for macOS’s crash reporter
 asm(".desc ___crashreporter_info__, 0x10");
+#endif
 
 namespace
 {
