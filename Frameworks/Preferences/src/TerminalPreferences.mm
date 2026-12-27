@@ -238,7 +238,9 @@ static bool uninstall_mate (std::string const& path)
 	[self updateUI:self];
 
 	CreateHyperLink(rmateSummaryText, @"rmate", @"https://github.com/textmate/rmate/");
+#if !defined(GNUSTEP) // The desktop learns of the txmt scheme from the application’s desktop file
 	LSSetDefaultHandlerForURLScheme(CFSTR("txmt"), CFBundleGetIdentifier(CFBundleGetMainBundle()));
+#endif
 }
 
 - (NSSize)preferredContentSize
