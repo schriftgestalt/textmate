@@ -1,6 +1,7 @@
 #import "InstallBundleItems.h"
 #import <oak/TextMateResponderActions.h>
 #import "BundlesManager.h"
+#import <OakSystem/src/application.h>
 #import <OakAppKit/src/NSAlert Additions.h>
 #import <OakFoundation/src/NSString Additions.h>
 #import <bundles/src/bundles.h>
@@ -118,7 +119,7 @@ void InstallBundleItems (NSArray* itemPaths)
 			[alert addButtons:@"Install", @"Cancel", nil];
 			if([alert runModal] == NSAlertFirstButtonReturn) // "Install"
 			{
-				std::string const installDir = path::join(path::home(), "Library/Application Support/TextMate/Pristine Copy/Bundles");
+				std::string const installDir = oak::application_t::support("Pristine Copy/Bundles");
 				if(path::make_dir(installDir))
 				{
 					std::string const installPath = path::unique(path::join(installDir, path::name(info.path)));

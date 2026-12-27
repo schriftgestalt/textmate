@@ -48,7 +48,11 @@ static void increase_max_open_files (rlim_t required = 2048)
 
 int main (int argc, char const* argv[])
 {
-	oak::application_t::set_support(path::join(path::home(), "Library/Application Support/TextMate"));
+	@autoreleasepool {
+		// The user's Application Support folder: ~/Library/Application Support on macOS, GNUstep's (~/.local/share, say) elsewhere.
+		NSString* support = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"TextMate"];
+		oak::application_t::set_support(support.fileSystemRepresentation);
+	}
 	oak::application_t app(argc, argv);
 
 	increase_max_open_files();
