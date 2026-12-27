@@ -255,6 +255,7 @@ static NSImage* ImageNamed (NSString* imageName)
 					[badge drawInRect:dstRect fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:1];
 			}
 
+#if !defined(GNUSTEP) // There are no IconRefs: links have no badge
 			if(drawLinkBadge)
 			{
 #pragma clang diagnostic push
@@ -268,6 +269,7 @@ static NSImage* ImageNamed (NSString* imageName)
 				}
 #pragma clang diagnostic pop
 			}
+#endif
 
 			return YES;
 		}];

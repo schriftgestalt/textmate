@@ -112,8 +112,10 @@ static NSString* const kRecordingPlaceholderString = @"…";
 
 	if(self.recording)
 	{
+#if !defined(GNUSTEP) // The desktop’s shortcuts can’t be turned off from an application
 		if(self.disableGlobalHotkeys)
 			_hotkeyToken = PushSymbolicHotKeyMode(kHIHotKeyModeAllDisabled);
+#endif
 
 		_eventMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskFlagsChanged|NSEventMaskKeyDown handler:^NSEvent*(NSEvent* event){
 			if([event type] == NSEventTypeFlagsChanged)
@@ -134,11 +136,13 @@ static NSString* const kRecordingPlaceholderString = @"…";
 		[NSEvent removeMonitor:_eventMonitor];
 		_eventMonitor = nil;
 
+#if !defined(GNUSTEP)
 		if(self.disableGlobalHotkeys)
 		{
 			PopSymbolicHotKeyMode(_hotkeyToken);
 			_hotkeyToken  = nullptr;
 		}
+#endif
 	}
 }
 
