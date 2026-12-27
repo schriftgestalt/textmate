@@ -12,6 +12,10 @@
 @property (nonatomic) BOOL disableJavaScriptAPI;
 
 // Read-only access to the webview is given to allow reading page title, etc.
+#if defined(GNUSTEP)
+@property (nonatomic, readonly) WKWebView* webView; // GNUstep’s WebKit has no WebView
+#else
 @property (nonatomic, readonly) WebView* webView;
+#endif
 @property (nonatomic, readonly) BOOL needsNewWebView;
 @end

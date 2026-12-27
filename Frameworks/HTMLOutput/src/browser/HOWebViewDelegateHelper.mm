@@ -1,3 +1,4 @@
+#if !defined(GNUSTEP) // WebKit’s WebView, which GNUstep’s WebKit doesn’t have: see OakHTMLOutputView.mm
 #import "HOWebViewDelegateHelper.h"
 #import "HOBrowserView.h"
 #import <OakAppKit/src/NSAlert Additions.h>
@@ -175,3 +176,4 @@ static BOOL IsProtocolRelativeURL (NSURL* url)
 + (NSURLRequest*)canonicalRequestForRequest:(NSURLRequest*)request                                                                                { return request; }
 + (BOOL)requestIsCacheEquivalent:(NSURLRequest*)a toRequest:(NSURLRequest*)b                                                                      { return NO; }
 @end
+#endif

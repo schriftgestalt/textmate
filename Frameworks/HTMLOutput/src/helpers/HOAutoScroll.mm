@@ -1,3 +1,4 @@
+#if !defined(GNUSTEP) // WebKit’s WebView, which GNUstep’s WebKit doesn’t have: see OakHTMLOutputView.mm
 #import "HOAutoScroll.h"
 #import <oak/debug.h>
 
@@ -71,3 +72,4 @@
 	}
 }
 @end
+#endif

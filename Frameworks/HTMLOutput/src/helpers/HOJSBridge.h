@@ -1,3 +1,4 @@
+#if !defined(GNUSTEP) // WebKit’s WebView, which GNUstep’s WebKit doesn’t have: see OakHTMLOutputView.mm
 @protocol HOJSBridgeDelegate
 @property (nonatomic, getter = isBusy) BOOL busy;
 @property (nonatomic) double progress;
@@ -12,3 +13,4 @@
 - (id)system:(NSString*)aCommand handler:(id)aHandler;
 - (void)log:(NSString*)aMessage;
 @end
+#endif

@@ -1,3 +1,4 @@
+#if !defined(GNUSTEP) // WebKit’s WebView, which GNUstep’s WebKit doesn’t have: see OakHTMLOutputView.mm
 #import <OakAppKit/src/OakPasteboard.h>
 #import <OakFoundation/src/OakFoundation.h>
 #import <OakFoundation/src/OakFindProtocol.h>
@@ -112,3 +113,4 @@
 	[OakDocumentController.sharedInstance showDocument:doc inProject:nil bringToFront:YES];
 }
 @end
+#endif

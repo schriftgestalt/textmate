@@ -1,3 +1,4 @@
+#if !defined(GNUSTEP) // WebKit’s WebView, which GNUstep’s WebKit doesn’t have: see OakHTMLOutputView.mm
 @protocol HOStatusBarDelegate
 - (void)goBack:(id)sender;
 - (void)goForward:(id)sender;
@@ -12,3 +13,4 @@
 @property (nonatomic) BOOL                  canGoBack;
 @property (nonatomic) BOOL                  canGoForward;
 @end
+#endif
