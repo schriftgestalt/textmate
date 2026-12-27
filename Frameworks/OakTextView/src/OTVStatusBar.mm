@@ -126,6 +126,32 @@ static NSButton* OakCreateImageToggleButton (NSImage* image, NSString* accessibi
 		[[self.bundleItemsPopUp cell] setUsesItemFromMenu:NO];
 		[[self.bundleItemsPopUp cell] setMenuItem:item];
 
+#if GNUSTEP
+		// GTK lays out the bar: its controls in a row at their natural sizes,
+		// with the symbol pop-up taking the room left.
+		NSTextField* line = OakCreateTextField(@"Line:");
+		NSArray<NSView*>* arranged = @[
+			self.navigationBackButton, self.navigationForwardButton, OakCreateNSBoxSeparator(),
+			line, self.selectionField, OakCreateNSBoxSeparator(),
+			self.grammarPopUp, OakCreateNSBoxSeparator(),
+			self.tabSizePopUp, OakCreateNSBoxSeparator(),
+			self.bundleItemsPopUp, OakCreateNSBoxSeparator(),
+			self.symbolPopUp, OakCreateNSBoxSeparator(),
+			self.macroRecordingButton,
+		];
+		NSStackView* stack = [NSStackView stackViewWithViews:arranged];
+		stack.orientation  = NSUserInterfaceLayoutOrientationHorizontal;
+		stack.alignment    = NSLayoutAttributeCenterY;
+		stack.distribution = NSStackViewDistributionFill;
+		stack.spacing      = 4;
+		stack.edgeInsets   = NSEdgeInsetsMake(2, 4, 2, 4);
+		[self.symbolPopUp setContentHuggingPriority:NSLayoutPriorityDefaultLow-1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+		// Without constraints or an autoresizing mask, the theme lets the
+		// only subview fill the bar.
+		stack.translatesAutoresizingMaskIntoConstraints = NO;
+		[self addSubview:stack];
+		OakSetupKeyViewLoop(@[ self, _navigationBackButton, _navigationForwardButton, _grammarPopUp, _tabSizePopUp, _bundleItemsPopUp, _symbolPopUp, _macroRecordingButton ]);
+#else
 		NSView* wrappedBundleItemsPopUpButton = [NSView new];
 		OakAddAutoLayoutViewsToSuperview(@[ self.bundleItemsPopUp ], wrappedBundleItemsPopUpButton);
 		[wrappedBundleItemsPopUpButton addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:[popup]|" options:0 metrics:nil views:@{ @"popup": self.bundleItemsPopUp }]];
@@ -181,6 +207,7 @@ static NSButton* OakCreateImageToggleButton (NSImage* image, NSString* accessibi
 		// Center non-text control
 		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:[back]-(>=1)-[forward]-(>=1)-[navigationDivider]-(>=1)-[selection]-(>=1)-[dividerOne]-(>=1)-[dividerTwo]-(>=1)-[dividerThree]-(>=1)-[items]-(>=1)-[dividerFour]-(>=1)-[dividerFive]-(>=1)-[recording]" options:NSLayoutFormatAlignAllCenterY metrics:nil views:views]];
 		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|-5-[navigationDivider(==15,==dividerOne,==dividerTwo,==dividerThree,==dividerFour,==dividerFive)]-5-|" options:0 metrics:nil views:views]];
+#endif
 
 		[NSNotificationCenter.defaultCenter addObserver:self selector:@selector(grammarPopUpButtonWillPopUp:) name:NSPopUpButtonWillPopUpNotification object:self.grammarPopUp];
 		[NSNotificationCenter.defaultCenter addObserver:self selector:@selector(bundleItemsPopUpButtonWillPopUp:) name:NSPopUpButtonWillPopUpNotification object:self.bundleItemsPopUp];

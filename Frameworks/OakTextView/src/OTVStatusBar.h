@@ -4,7 +4,8 @@
 @end
 
 #if GNUSTEP
-// A plain view, so the GNUstep theme shows the bar and its controls natively.
+// A plain view holding a stack view of the controls: the GNUstep theme shows
+// it as a GtkBox of native controls, which GTK lays out.
 @interface OTVStatusBar : NSView
 #else
 @interface OTVStatusBar : NSVisualEffectView
