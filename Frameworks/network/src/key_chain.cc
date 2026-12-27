@@ -2,6 +2,11 @@
 #include <cf/src/cf.h>
 #include <oak/oak.h>
 #include <plist/src/plist.h>
+#if defined(GNUSTEP)
+#include <openssl/err.h>
+#include <openssl/evp.h>
+#include <openssl/pem.h>
+#endif
 
 key_chain_t::key_t::key_t (std::string const& identity, std::string const& key_data) : _identity(identity), _key_data(key_data)
 {
@@ -27,6 +32,17 @@ bool key_chain_t::key_t::setup () const
 {
 	if(_sec_key)
 		return true;
+
+#if defined(GNUSTEP)
+	if(BIO* bio = BIO_new_mem_buf(_key_data.data(), _key_data.size()))
+	{
+		_sec_key = PEM_read_bio_PUBKEY(bio, nullptr, nullptr, nullptr);
+		BIO_free(bio);
+	}
+	if(!_sec_key)
+		os_log_error(OS_LOG_DEFAULT, "Error importing key: %{public}s", ERR_error_string(ERR_get_error(), nullptr));
+	return _sec_key != nullptr;
+#else
 
 	bool res = false;
 
@@ -57,12 +73,19 @@ bool key_chain_t::key_t::setup () const
 	CFRelease(data);
 
 	return res;
+#endif
 }
 
 void key_chain_t::key_t::cleanup () const
 {
 	if(_sec_key)
+	{
+#if defined(GNUSTEP)
+		EVP_PKEY_free(_sec_key);
+#else
 		CFRelease(_sec_key);
+#endif
+	}
 
 	init();
 }

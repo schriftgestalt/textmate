@@ -68,8 +68,9 @@ OTHER_LDFLAGS = $(CAPNP_LIBRARY) $(KJ_LIBRARY) -lcurl -liconv
 // GNUstep builds (ProjectCenter) link these instead of OTHER_LDFLAGS; Xcode ignores the settings.
 // Cap'n Proto is TextMate's own: bin/build_universal_dependencies builds it on Linux into
 // vendor/prebuilt/gnustep, whose pkg-config files are found before the installed ones.
+// OpenSSL's libcrypto checks signatures, which the Security framework does on macOS.
 GNUSTEP_PKG_CONFIG_PATH = $(TEXTMATE_DEPS_DIR)/gnustep/lib/pkgconfig
-GNUSTEP_PKG_CONFIG_PACKAGES = capnp libcurl uuid
+GNUSTEP_PKG_CONFIG_PACKAGES = capnp libcrypto libcurl uuid
 PRODUCT_BUNDLE_IDENTIFIER = com.macromates.${PRODUCT_NAME:rfc1034identifier}
 PRODUCT_NAME = $(TARGET_NAME)
 SDKROOT = macosx

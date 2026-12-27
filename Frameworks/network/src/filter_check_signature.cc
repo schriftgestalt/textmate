@@ -3,6 +3,10 @@
 #include <text/src/decode.h>
 #include <text/src/format.h>
 #include <oak/debug.h>
+#if defined(GNUSTEP)
+#include <openssl/err.h>
+#include <openssl/evp.h>
+#endif
 
 namespace network
 {
@@ -58,6 +62,26 @@ namespace network
 		{
 			std::string signature = decode::base64(_signature);
 
+#if defined(GNUSTEP)
+			// The Security framework’s verify transform digests with SHA-1.
+			if(EVP_MD_CTX* context = EVP_MD_CTX_new())
+			{
+				if(EVP_DigestVerifyInit(context, nullptr, EVP_sha1(), nullptr, *key) == 1)
+				{
+					int verified = EVP_DigestVerify(context, (unsigned char const*)signature.data(), signature.size(), CFDataGetBytePtr(_data), CFDataGetLength(_data));
+					res = verified == 1;
+					if(verified == 0)
+						error = text::format("Bad signature.");
+					else if(!res)
+						error = text::format("Error verifying signature: ‘%s’.", ERR_error_string(ERR_get_error(), nullptr));
+				}
+				else
+				{
+					error = text::format("Error creating verify context: ‘%s’.", ERR_error_string(ERR_get_error(), nullptr));
+				}
+				EVP_MD_CTX_free(context);
+			}
+#else
 			CFErrorRef err = nullptr;
 			CFDataRef sig_data = CFDataCreateWithBytesNoCopy(kCFAllocatorDefault, (const UInt8*)signature.data(), signature.size(), kCFAllocatorNull);
 			if(SecTransformRef verifier = SecVerifyTransformCreate(*key, sig_data, &err))
@@ -79,6 +103,7 @@ namespace network
 
 			if(sig_data)
 				CFRelease(sig_data);
+#endif
 		}
 		else
 			error = text::format("Unknown signee: ‘%s’.", _signee.c_str());

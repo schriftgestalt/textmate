@@ -3,6 +3,12 @@
 
 #include <oak/debug.h>
 
+#if defined(GNUSTEP)
+typedef struct evp_pkey_st* key_ref_t; // OpenSSL’s EVP_PKEY, as there is no Security framework
+#else
+typedef SecKeyRef key_ref_t;
+#endif
+
 struct key_chain_t
 {
 	struct key_t
@@ -14,14 +20,14 @@ struct key_chain_t
 
 		std::string const& identity () const { return _identity; }
 
-		operator SecKeyRef () const { setup(); return _sec_key; }
+		operator key_ref_t () const { setup(); return _sec_key; }
 
 	private:
 		friend struct key_chain_t;
 		std::string _identity;
 		std::string _key_data;
 
-		mutable SecKeyRef _sec_key;
+		mutable key_ref_t _sec_key;
 
 		void init () const;
 		bool setup () const;
