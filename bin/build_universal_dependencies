@@ -9,12 +9,9 @@ DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-10.13}"
 ARCHS="${ARCHS:-arm64 x86_64}"
 JOBS="${JOBS:-$(sysctl -n hw.ncpu)}"
 
-BOOST_VERSION="${BOOST_VERSION:-1.88.0}"
 CAPNP_VERSION="${CAPNP_VERSION:-1.2.0}"
 SPARSEHASH_VERSION="${SPARSEHASH_VERSION:-2.0.4}"
 
-BOOST_ARCHIVE="boost_${BOOST_VERSION//./_}.tar.bz2"
-BOOST_URL="${BOOST_URL:-https://archives.boost.io/release/$BOOST_VERSION/source/$BOOST_ARCHIVE}"
 CAPNP_ARCHIVE="capnproto-c++-$CAPNP_VERSION.tar.gz"
 CAPNP_URL="${CAPNP_URL:-https://github.com/capnproto/capnproto/archive/refs/tags/v$CAPNP_VERSION.tar.gz}"
 SPARSEHASH_ARCHIVE="sparsehash-$SPARSEHASH_VERSION.tar.gz"
@@ -95,44 +92,6 @@ copy_headers_from_arch()
 	log "Installing headers from $arch build"
 	mkdir -p "$PREFIX/include"
 	rsync -a "$PREFIX/$arch/include/" "$PREFIX/include/"
-}
-
-build_boost_for_arch()
-{
-	local arch="$1"
-	local src="$2"
-	local install="$PREFIX/$arch"
-	local build_dir="$BUILD_ROOT/boost-$arch"
-	local boost_architecture
-
-	case "$arch" in
-		arm64) boost_architecture=arm ;;
-		x86_64) boost_architecture=x86 ;;
-		*) fail "unsupported architecture for Boost: $arch" ;;
-	esac
-
-	log "Building Boost $BOOST_VERSION for $arch"
-	mkdir -p "$build_dir"
-	(
-		cd "$src"
-		./bootstrap.sh --with-libraries=filesystem,regex --prefix="$install"
-		./b2 \
-			--build-dir="$build_dir" \
-			--prefix="$install" \
-			-j"$JOBS" \
-			toolset=clang \
-			variant=release \
-			link=static \
-			runtime-link=shared \
-			threading=multi \
-			address-model=64 \
-			architecture="$boost_architecture" \
-			cxxflags="-arch $arch -mmacosx-version-min=$DEPLOYMENT_TARGET" \
-			linkflags="-arch $arch -mmacosx-version-min=$DEPLOYMENT_TARGET" \
-			--with-filesystem \
-			--with-regex \
-			install
-	)
 }
 
 build_capnp_for_arch()
@@ -220,27 +179,21 @@ main()
 	local archive_dir="$SOURCE_ROOT/archives"
 	mkdir -p "$archive_dir"
 
-	download "$BOOST_URL" "$archive_dir/$BOOST_ARCHIVE"
 	download "$CAPNP_URL" "$archive_dir/$CAPNP_ARCHIVE"
 	download "$SPARSEHASH_URL" "$archive_dir/$SPARSEHASH_ARCHIVE"
 
-	extract_once "$archive_dir/$BOOST_ARCHIVE" "$SOURCE_ROOT/.boost-extracted"
 	extract_once "$archive_dir/$CAPNP_ARCHIVE" "$SOURCE_ROOT/.capnp-extracted"
 	extract_once "$archive_dir/$SPARSEHASH_ARCHIVE" "$SOURCE_ROOT/.sparsehash-extracted"
 
-	local boost_src
 	local capnp_src
 	local sparsehash_src
-	boost_src="$(find_dir "$SOURCE_ROOT" "boost_${BOOST_VERSION//./_}")"
 	capnp_src="$(find_dir "$SOURCE_ROOT" "capnproto-$CAPNP_VERSION")"
 	sparsehash_src="$(find_dir "$SOURCE_ROOT" "sparsehash-sparsehash-$SPARSEHASH_VERSION")"
 
-	[[ -n "$boost_src" ]] || fail "could not find extracted Boost sources"
 	[[ -n "$capnp_src" ]] || fail "could not find extracted Cap'n Proto sources"
 	[[ -n "$sparsehash_src" ]] || fail "could not find extracted google-sparsehash sources"
 
 	for arch in $ARCHS; do
-		build_boost_for_arch "$arch" "$boost_src"
 		build_capnp_for_arch "$arch" "$capnp_src"
 		build_onigmo_for_arch "$arch"
 	done
@@ -248,8 +201,6 @@ main()
 	copy_headers_from_arch "$(printf '%s\n' $ARCHS | sed -n '1p')"
 	install_sparsehash "$sparsehash_src"
 
-	merge_library libboost_filesystem.a
-	merge_library libboost_regex.a
 	merge_library libcapnp.a
 	merge_library libkj.a
 	merge_library libonig.a

@@ -11,7 +11,7 @@
 #include <text/src/format.h>
 #include <cf/src/cf.h>
 
-struct expand_visitor : boost::static_visitor<void>
+struct expand_visitor : oak::static_visitor<void>
 {
 	std::function<std::optional<std::string>(std::string const&)> variable;
 	snippet::run_command_callback_t* callback;
@@ -31,7 +31,7 @@ struct expand_visitor : boost::static_visitor<void>
 	void traverse (parser::nodes_t const& nodes)
 	{
 		for(auto const& it : nodes)
-			boost::apply_visitor(*this, it);
+			oak::visit(*this, it);
 	}
 
 	void handle_case_changes ()
