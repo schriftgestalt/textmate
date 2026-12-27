@@ -64,9 +64,8 @@
 
 #import <libkern/OSAtomic.h>
 #import <machine/byte_order.h>
-
-#import <os/activity.h>
 #endif
+#import <os/activity.h>
 #import <os/log.h>
 
 #if !defined(GNUSTEP)
