@@ -3,7 +3,12 @@
 - (void)showSymbolSelector:(NSPopUpButton*)popUpButton;
 @end
 
+#if GNUSTEP
+// A plain view, so the GNUstep theme shows the bar and its controls natively.
+@interface OTVStatusBar : NSView
+#else
 @interface OTVStatusBar : NSVisualEffectView
+#endif
 - (void)showBundlesMenu:(id)sender;
 @property (nonatomic) NSString* selectionString;
 @property (nonatomic) NSString* grammarName;

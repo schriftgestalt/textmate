@@ -75,10 +75,12 @@ static NSButton* OakCreateImageToggleButton (NSImage* image, NSString* accessibi
 			return YES;
 		}];
 
+#if !GNUSTEP
 		self.wantsLayer   = YES;
 		self.material     = NSVisualEffectMaterialTitlebar;
 		self.blendingMode = NSVisualEffectBlendingModeWithinWindow;
 		self.state        = NSVisualEffectStateFollowsWindowActiveState;
+#endif
 
 		self.selectionField               = OakCreateTextField(@"1:1");
 		self.grammarPopUp                 = OakCreateStatusBarPopUpButton(@"", @"Grammar");
