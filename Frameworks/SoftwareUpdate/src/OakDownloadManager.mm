@@ -1,5 +1,10 @@
 #import "OakDownloadManager.h"
 #import <oak/misc.h>
+#if defined(GNUSTEP)
+#include <openssl/err.h>
+#include <openssl/evp.h>
+#include <openssl/pem.h>
+#endif
 
 static NSString* const OakHTTPHeaderSignee    = @"x-amz-meta-x-signee";
 static NSString* const OakHTTPHeaderSignature = @"x-amz-meta-x-signature";
@@ -398,6 +403,55 @@ static NSString* GetHardwareInfo (int field, BOOL isInteger = NO)
 // = Helper Methods =
 // ==================
 
+#if defined(GNUSTEP)
+// There is no Security framework: OpenSSL checks the signature, with SHA-1 as the Security framework’s verify transform does.
+- (BOOL)data:(NSData*)contentData hasValidBase64EncodedSignature:(NSString*)encodedSignature usingPublicKeyString:(NSString*)publicKeyString
+{
+	if(!encodedSignature || !contentData || !publicKeyString)
+		return NO;
+
+	NSData* signatureData = [[NSData alloc] initWithBase64EncodedString:encodedSignature options:0];
+	if(!signatureData)
+	{
+		os_log_error(OS_LOG_DEFAULT, "Unable to decode signature: %{public}@", encodedSignature);
+		return NO;
+	}
+
+	EVP_PKEY* publicKey = nullptr;
+	if(NSData* publicKeyData = [publicKeyString dataUsingEncoding:NSUTF8StringEncoding])
+	{
+		if(BIO* bio = BIO_new_mem_buf(publicKeyData.bytes, publicKeyData.length))
+		{
+			publicKey = PEM_read_bio_PUBKEY(bio, nullptr, nullptr, nullptr);
+			BIO_free(bio);
+		}
+	}
+	if(!publicKey)
+	{
+		os_log_error(OS_LOG_DEFAULT, "PEM_read_bio_PUBKEY() failed: %{public}s", ERR_error_string(ERR_get_error(), nullptr));
+		return NO;
+	}
+
+	BOOL res = NO;
+	if(EVP_MD_CTX* context = EVP_MD_CTX_new())
+	{
+		if(EVP_DigestVerifyInit(context, nullptr, EVP_sha1(), nullptr, publicKey) == 1)
+		{
+			int verified = EVP_DigestVerify(context, (unsigned char const*)signatureData.bytes, signatureData.length, (unsigned char const*)contentData.bytes, contentData.length);
+			res = verified == 1;
+			if(verified < 0)
+				os_log_error(OS_LOG_DEFAULT, "EVP_DigestVerify: %{public}s", ERR_error_string(ERR_get_error(), nullptr));
+		}
+		else
+		{
+			os_log_error(OS_LOG_DEFAULT, "EVP_DigestVerifyInit: %{public}s", ERR_error_string(ERR_get_error(), nullptr));
+		}
+		EVP_MD_CTX_free(context);
+	}
+	EVP_PKEY_free(publicKey);
+	return res;
+}
+#else
 - (NSString*)signingKeyForPublicKeyString:(NSString*)publicKeyString
 {
 	id res = nil;
@@ -466,4 +520,5 @@ static NSString* GetHardwareInfo (int field, BOOL isInteger = NO)
 	}
 	return res;
 }
+#endif
 @end
