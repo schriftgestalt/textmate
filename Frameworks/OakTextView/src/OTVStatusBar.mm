@@ -126,88 +126,95 @@ static NSButton* OakCreateImageToggleButton (NSImage* image, NSString* accessibi
 		[[self.bundleItemsPopUp cell] setUsesItemFromMenu:NO];
 		[[self.bundleItemsPopUp cell] setMenuItem:item];
 
-#if GNUSTEP
-		// GTK lays out the bar: its controls in a row at their natural sizes,
-		// with the symbol pop-up taking the room left.
+		// ==========
+		// = Layout =
+		// ==========
+
+		// The controls in a row, the symbol pop-up taking the room left. On
+		// GNUstep the theme shows the stack view as a GtkBox, which lays them
+		// out at GTK's natural sizes.
 		NSTextField* line = OakCreateTextField(@"Line:");
-		NSArray<NSView*>* arranged = @[
-			self.navigationBackButton, self.navigationForwardButton, OakCreateNSBoxSeparator(),
-			line, self.selectionField, OakCreateNSBoxSeparator(),
-			self.grammarPopUp, OakCreateNSBoxSeparator(),
-			self.tabSizePopUp, OakCreateNSBoxSeparator(),
-			self.bundleItemsPopUp, OakCreateNSBoxSeparator(),
-			self.symbolPopUp, OakCreateNSBoxSeparator(),
+		NSView* navigationDivider = OakCreateNSBoxSeparator();
+		NSView* dividerOne        = OakCreateNSBoxSeparator();
+		NSView* dividerTwo        = OakCreateNSBoxSeparator();
+		NSView* dividerThree      = OakCreateNSBoxSeparator();
+		NSView* dividerFour       = OakCreateNSBoxSeparator();
+		NSView* dividerFive       = OakCreateNSBoxSeparator();
+
+#if GNUSTEP
+		NSView* items = self.bundleItemsPopUp;
+#else
+		// The action pop-up keeps its width, with its arrow at the trailing edge.
+		NSView* items = [NSView new];
+		OakAddAutoLayoutViewsToSuperview(@[ self.bundleItemsPopUp ], items);
+		[items addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:[popup]|" options:0 metrics:nil views:@{ @"popup": self.bundleItemsPopUp }]];
+		[items addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[popup]|" options:0 metrics:nil views:@{ @"popup": self.bundleItemsPopUp }]];
+#endif
+
+		NSStackView* stack = [NSStackView stackViewWithViews:@[
+			self.navigationBackButton, self.navigationForwardButton, navigationDivider,
+			line, self.selectionField, dividerOne,
+			self.grammarPopUp, dividerTwo,
+			self.tabSizePopUp, dividerThree,
+			items, dividerFour,
+			self.symbolPopUp, dividerFive,
 			self.macroRecordingButton,
-		];
-		NSStackView* stack = [NSStackView stackViewWithViews:arranged];
+		]];
 		stack.orientation  = NSUserInterfaceLayoutOrientationHorizontal;
 		stack.alignment    = NSLayoutAttributeCenterY;
 		stack.distribution = NSStackViewDistributionFill;
-		stack.spacing      = 4;
-		stack.edgeInsets   = NSEdgeInsetsMake(2, 4, 2, 4);
-		[self.symbolPopUp setContentHuggingPriority:NSLayoutPriorityDefaultLow-1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-		// Without constraints or an autoresizing mask, the theme lets the
-		// only subview fill the bar.
-		stack.translatesAutoresizingMaskIntoConstraints = NO;
-		[self addSubview:stack];
-		OakSetupKeyViewLoop(@[ self, _navigationBackButton, _navigationForwardButton, _grammarPopUp, _tabSizePopUp, _bundleItemsPopUp, _symbolPopUp, _macroRecordingButton ]);
-#else
-		NSView* wrappedBundleItemsPopUpButton = [NSView new];
-		OakAddAutoLayoutViewsToSuperview(@[ self.bundleItemsPopUp ], wrappedBundleItemsPopUpButton);
-		[wrappedBundleItemsPopUpButton addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:[popup]|" options:0 metrics:nil views:@{ @"popup": self.bundleItemsPopUp }]];
-		[wrappedBundleItemsPopUpButton addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[popup]|" options:0 metrics:nil views:@{ @"popup": self.bundleItemsPopUp }]];
-
-		NSView* topDivider   = OakCreateNSBoxSeparator();
-		NSTextField* line    = OakCreateTextField(@"Line:");
-		NSView* navigationDivider = OakCreateNSBoxSeparator();
-		NSView* dividerOne   = OakCreateNSBoxSeparator();
-		NSView* dividerTwo   = OakCreateNSBoxSeparator();
-		NSView* dividerThree = OakCreateNSBoxSeparator();
-		NSView* dividerFour  = OakCreateNSBoxSeparator();
-		NSView* dividerFive  = OakCreateNSBoxSeparator();
-
-		NSDictionary* views = @{
-			@"topDivider":   topDivider,
-			@"back":         self.navigationBackButton,
-			@"forward":      self.navigationForwardButton,
-			@"navigationDivider": navigationDivider,
-			@"line":         line,
-			@"selection":    self.selectionField,
-			@"dividerOne":   dividerOne,
-			@"grammar":      self.grammarPopUp,
-			@"dividerTwo":   dividerTwo,
-			@"items":        wrappedBundleItemsPopUpButton,
-			@"dividerThree": dividerThree,
-			@"tabSize":      self.tabSizePopUp,
-			@"dividerFour":  dividerFour,
-			@"symbol":       self.symbolPopUp,
-			@"dividerFive":  dividerFive,
-			@"recording":    self.macroRecordingButton,
-		};
-
-		OakAddAutoLayoutViewsToSuperview([views allValues], self);
-		OakSetupKeyViewLoop(@[ self, _navigationBackButton, _navigationForwardButton, _grammarPopUp, _tabSizePopUp, _bundleItemsPopUp, _symbolPopUp, _macroRecordingButton ]);
 
 		[self.selectionField setContentHuggingPriority:NSLayoutPriorityDefaultLow forOrientation:NSLayoutConstraintOrientationHorizontal];
 		[self.selectionField setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow+2 forOrientation:NSLayoutConstraintOrientationHorizontal];
 		[[self.selectionField cell] setLineBreakMode:NSLineBreakByTruncatingTail];
-
 		[self.grammarPopUp setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow+1 forOrientation:NSLayoutConstraintOrientationHorizontal];
-
 		[self.symbolPopUp setContentHuggingPriority:NSLayoutPriorityDefaultLow-1 forOrientation:NSLayoutConstraintOrientationHorizontal];
 		[self.symbolPopUp setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow-1 forOrientation:NSLayoutConstraintOrientationHorizontal];
 
-		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|-3-[back(==22)]-2-[forward(==back)]-2-[navigationDivider(==1)]-8-[line]-[selection(>=50,<=225)]-8-[dividerOne(==1)]-2-[grammar(>=125@400,>=50,<=225)]-5-[dividerTwo(==1)]-2-[tabSize]-4-[dividerThree(==1)]-5-[items(==31)]-4-[dividerFour(==1)]-2-[symbol(>=125@450,>=50)]-5-[dividerFive(==1)]-6-[recording]-7-|" options:0 metrics:nil views:views]];
+#if GNUSTEP
+		stack.spacing    = 4;
+		stack.edgeInsets = NSEdgeInsetsMake(2, 4, 2, 4);
+		// Without constraints or an autoresizing mask, the theme lets the
+		// only subview fill the bar.
+		stack.translatesAutoresizingMaskIntoConstraints = NO;
+		[self addSubview:stack];
+#else
+		stack.spacing    = 2;
+		stack.edgeInsets = NSEdgeInsetsMake(0, 3, 0, 7);
+		[stack setCustomSpacing:8 afterView:navigationDivider];
+		[stack setCustomSpacing:8 afterView:line];
+		[stack setCustomSpacing:8 afterView:self.selectionField];
+		[stack setCustomSpacing:5 afterView:self.grammarPopUp];
+		[stack setCustomSpacing:4 afterView:self.tabSizePopUp];
+		[stack setCustomSpacing:5 afterView:dividerThree];
+		[stack setCustomSpacing:4 afterView:items];
+		[stack setCustomSpacing:5 afterView:self.symbolPopUp];
+		[stack setCustomSpacing:6 afterView:dividerFive];
+
+		NSView* topDivider = OakCreateNSBoxSeparator();
+		OakAddAutoLayoutViewsToSuperview(@[ stack, topDivider ], self);
+		NSDictionary* views = NSDictionaryOfVariableBindings(stack, topDivider);
+		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|[stack]|" options:0 metrics:nil views:views]];
+		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[stack(==25)]|" options:0 metrics:nil views:views]];
 		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|[topDivider]|" options:0 metrics:nil views:views]];
 		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[topDivider(==1)]" options:0 metrics:nil views:views]];
 
-		// Baseline align text-controls
-		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:[line]-[selection]-(>=1)-[grammar]-(>=1)-[tabSize]-(>=1)-[symbol]" options:NSLayoutFormatAlignAllBaseline metrics:nil views:views]];
-
-		// Center non-text control
-		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:[back]-(>=1)-[forward]-(>=1)-[navigationDivider]-(>=1)-[selection]-(>=1)-[dividerOne]-(>=1)-[dividerTwo]-(>=1)-[dividerThree]-(>=1)-[items]-(>=1)-[dividerFour]-(>=1)-[dividerFive]-(>=1)-[recording]" options:NSLayoutFormatAlignAllCenterY metrics:nil views:views]];
-		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|-5-[navigationDivider(==15,==dividerOne,==dividerTwo,==dividerThree,==dividerFour,==dividerFive)]-5-|" options:0 metrics:nil views:views]];
+		// AppKit's sizes: the navigation buttons and the action pop-up keep
+		// theirs, the separators are short vertical lines.
+		[self.navigationBackButton.widthAnchor constraintEqualToConstant:22].active = YES;
+		[self.navigationForwardButton.widthAnchor constraintEqualToConstant:22].active = YES;
+		[items.widthAnchor constraintEqualToConstant:31].active = YES;
+		for(NSView* divider in @[ navigationDivider, dividerOne, dividerTwo, dividerThree, dividerFour, dividerFive ])
+		{
+			[divider.widthAnchor constraintEqualToConstant:1].active = YES;
+			[divider.heightAnchor constraintEqualToConstant:15].active = YES;
+		}
+		NSDictionary* sized = @{ @"selection": self.selectionField, @"grammar": self.grammarPopUp, @"symbol": self.symbolPopUp };
+		[stack addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:[selection(>=50,<=225)]" options:0 metrics:nil views:sized]];
+		[stack addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:[grammar(>=125@400,>=50,<=225)]" options:0 metrics:nil views:sized]];
+		[stack addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:[symbol(>=125@450,>=50)]" options:0 metrics:nil views:sized]];
 #endif
+		OakSetupKeyViewLoop(@[ self, _navigationBackButton, _navigationForwardButton, _grammarPopUp, _tabSizePopUp, _bundleItemsPopUp, _symbolPopUp, _macroRecordingButton ]);
 
 		[NSNotificationCenter.defaultCenter addObserver:self selector:@selector(grammarPopUpButtonWillPopUp:) name:NSPopUpButtonWillPopUpNotification object:self.grammarPopUp];
 		[NSNotificationCenter.defaultCenter addObserver:self selector:@selector(bundleItemsPopUpButtonWillPopUp:) name:NSPopUpButtonWillPopUpNotification object:self.bundleItemsPopUp];
