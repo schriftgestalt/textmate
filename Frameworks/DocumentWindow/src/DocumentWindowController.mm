@@ -61,6 +61,20 @@ static NSUInteger const kNavigationHistoryLimit = 50;
 }
 @end
 
+#if defined(GNUSTEP)
+#include <netdb.h>
+
+// There is no SystemConfiguration: a host whose name resolves is taken to be reachable.
+static bool can_reach_host (char const* host)
+{
+	struct addrinfo hints = { .ai_socktype = SOCK_STREAM };
+	struct addrinfo* addresses = nullptr;
+	if(getaddrinfo(host, nullptr, &hints, &addresses) != 0)
+		return false;
+	freeaddrinfo(addresses);
+	return true;
+}
+#else
 static bool can_reach_host (char const* host)
 {
 	bool res = false;
