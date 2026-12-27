@@ -2,12 +2,19 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PREFIX="${PREFIX:-$ROOT/vendor/prebuilt}"
+# On Linux the dependencies are those of the GNUstep build, in a prefix of
+# their own beside the macOS libraries.
+if [[ "$(uname -s)" == Darwin ]]; then
+	PREFIX="${PREFIX:-$ROOT/vendor/prebuilt}"
+	JOBS="${JOBS:-$(sysctl -n hw.ncpu)}"
+else
+	PREFIX="${PREFIX:-$ROOT/vendor/prebuilt/gnustep}"
+	JOBS="${JOBS:-$(nproc)}"
+fi
 BUILD_ROOT="${BUILD_ROOT:-$PREFIX/build}"
 SOURCE_ROOT="${SOURCE_ROOT:-$PREFIX/src}"
 DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-10.13}"
 ARCHS="${ARCHS:-arm64 x86_64}"
-JOBS="${JOBS:-$(sysctl -n hw.ncpu)}"
 
 CAPNP_VERSION="${CAPNP_VERSION:-1.2.0}"
 SPARSEHASH_VERSION="${SPARSEHASH_VERSION:-2.0.4}"
@@ -163,8 +170,74 @@ install_sparsehash()
 	rsync -a "$install/include/" "$PREFIX/include/"
 }
 
+# Cap'n Proto for the GNUstep build: static libraries with position
+# independent code, built with the compiler GNUstep uses (clang), and the
+# capnp tool, with pkg-config files that TextMate.xcodeproj's
+# GNUSTEP_PKG_CONFIG_PATH names.
+build_capnp_for_gnustep()
+{
+	local src="$1"
+	local cmake_src="$src"
+	local generator=()
+
+	if [[ -f "$src/c++/CMakeLists.txt" ]]; then
+		cmake_src="$src/c++"
+	fi
+	if command -v ninja >/dev/null 2>&1; then
+		generator=(-G Ninja)
+	fi
+
+	log "Building Cap'n Proto $CAPNP_VERSION for GNUstep"
+	cmake -S "$cmake_src" -B "$BUILD_ROOT/capnp" "${generator[@]}" \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_INSTALL_PREFIX="$PREFIX" \
+		-DCMAKE_INSTALL_LIBDIR=lib \
+		-DCMAKE_C_COMPILER="${CC:-clang}" \
+		-DCMAKE_CXX_COMPILER="${CXX:-clang++}" \
+		-DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+		-DBUILD_SHARED_LIBS=OFF \
+		-DBUILD_TESTING=OFF \
+		-DCAPNP_BUILD_TESTS=OFF \
+		-DWITH_OPENSSL=OFF \
+		-DWITH_ZLIB=OFF
+	cmake --build "$BUILD_ROOT/capnp" --target install --parallel "$JOBS"
+}
+
+main_gnustep()
+{
+	require_tool curl
+	require_tool tar
+	require_tool cmake
+	require_tool "${CC:-clang}"
+	require_tool "${CXX:-clang++}"
+
+	mkdir -p "$PREFIX" "$BUILD_ROOT" "$SOURCE_ROOT"
+
+	local archive_dir="$SOURCE_ROOT/archives"
+	mkdir -p "$archive_dir"
+
+	download "$CAPNP_URL" "$archive_dir/$CAPNP_ARCHIVE"
+	extract_once "$archive_dir/$CAPNP_ARCHIVE" "$SOURCE_ROOT/.capnp-extracted"
+
+	local capnp_src
+	capnp_src="$(find_dir "$SOURCE_ROOT" "capnproto-$CAPNP_VERSION")"
+	[[ -n "$capnp_src" ]] || fail "could not find extracted Cap'n Proto sources"
+
+	build_capnp_for_gnustep "$capnp_src"
+
+	log "Done"
+	printf 'Headers:    %s\n' "$PREFIX/include"
+	printf 'Libraries:  %s\n' "$PREFIX/lib"
+	printf 'pkg-config: %s\n' "$PREFIX/lib/pkgconfig"
+}
+
 main()
 {
+	if [[ "$(uname -s)" != Darwin ]]; then
+		main_gnustep "$@"
+		return
+	fi
+
 	require_tool curl
 	require_tool tar
 	require_tool cmake

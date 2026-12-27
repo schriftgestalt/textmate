@@ -65,7 +65,10 @@ MTL_ENABLE_DEBUG_INFO = NO
 MTL_FAST_MATH = YES
 OTHER_CPLUSPLUSFLAGS = -std=c++17 -stdlib=libc++
 OTHER_LDFLAGS = $(CAPNP_LIBRARY) $(KJ_LIBRARY) -lcurl -liconv
-// GNUstep builds (ProjectCenter) link these instead of OTHER_LDFLAGS; Xcode ignores the setting.
+// GNUstep builds (ProjectCenter) link these instead of OTHER_LDFLAGS; Xcode ignores the settings.
+// Cap'n Proto is TextMate's own: bin/build_universal_dependencies builds it on Linux into
+// vendor/prebuilt/gnustep, whose pkg-config files are found before the installed ones.
+GNUSTEP_PKG_CONFIG_PATH = $(TEXTMATE_DEPS_DIR)/gnustep/lib/pkgconfig
 GNUSTEP_PKG_CONFIG_PACKAGES = capnp libcurl uuid
 PRODUCT_BUNDLE_IDENTIFIER = com.macromates.${PRODUCT_NAME:rfc1034identifier}
 PRODUCT_NAME = $(TARGET_NAME)

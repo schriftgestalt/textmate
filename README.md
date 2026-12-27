@@ -35,6 +35,12 @@ Homebrew libraries are not used for normal app builds.
 
 Set `MACOSX_DEPLOYMENT_TARGET`, `CAPNP_VERSION`, or `SPARSEHASH_VERSION` in the environment to override the script defaults.
 
+On Linux, for the GNUstep build with ProjectCenter, the same script builds
+only Cap’n Proto (static, with clang, or `CC` and `CXX`) into
+`vendor/prebuilt/gnustep`. The project’s `GNUSTEP_PKG_CONFIG_PATH` names its
+pkg-config folder, so that build uses this Cap’n Proto and not one that is
+installed.
+
 `ragel` and `multimarkdown` are only needed if you regenerate the checked-in generated sources (see below); they are not required for a normal build.
 
 Make sure you have a full checkout including submodules:
