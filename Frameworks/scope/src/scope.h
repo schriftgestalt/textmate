@@ -2,6 +2,8 @@
 #define SCOPE_SELECTOR_H_WZ1A8GIC
 
 #include <oak/debug.h>
+#include <atomic>
+#include <optional>
 
 namespace scope
 {

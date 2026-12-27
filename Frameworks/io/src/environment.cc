@@ -44,12 +44,13 @@ namespace oak
 
 		passwd* entry = path::passwd_entry();
 
-		int mib[2] = { CTL_USER, USER_CS_PATH };
-		size_t len = 0;
-		sysctl(mib, 2, nullptr, &len, nullptr, 0);
-		std::string path(len, '\0');
-		sysctl(mib, 2, &path[0], &len, nullptr, 0);
-		path.pop_back();
+		// The default PATH, which macOS’s sysctl user.cs_path also gives.
+		std::string path(confstr(_CS_PATH, nullptr, 0), '\0');
+		if(!path.empty())
+		{
+			confstr(_CS_PATH, &path[0], path.size());
+			path.pop_back();
+		}
 
 		res.emplace("HOME",    entry->pw_dir);
 		res.emplace("PATH",    path);

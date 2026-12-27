@@ -1,6 +1,8 @@
 #import "QuickLookRenderer.h"
 
+#if !defined(GNUSTEP) // no AppleScript
 #import <OSAKit/OSAKit.h>
+#endif
 #import <buffer/src/buffer.h>
 #import <bundles/src/bundles.h>
 #import <cf/src/cf.h>
@@ -97,6 +99,7 @@ static void TMInitializeTextMateEngine(void)
 
 static std::string TMReadSource(NSURL* url, size_t maxSize)
 {
+#if !defined(GNUSTEP)
 	if([url.pathExtension.lowercaseString isEqualToString:@"scpt"])
 	{
 		NSDictionary* details = nil;
@@ -110,6 +113,7 @@ static std::string TMReadSource(NSURL* url, size_t maxSize)
 			return source;
 		}
 	}
+#endif
 	return file::read_utf8(url.path.fileSystemRepresentation, nullptr, maxSize);
 }
 

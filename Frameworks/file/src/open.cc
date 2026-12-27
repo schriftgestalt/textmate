@@ -162,7 +162,9 @@ namespace file
 			struct stat sbuf;
 			if(fstat(fd, &sbuf) != -1)
 			{
+#if defined(F_NOCACHE) // Linux has no way to read past the cache.
 				fcntl(fd, F_NOCACHE, 1);
+#endif
 				result.bytes = std::make_shared<io::bytes_t>(sbuf.st_size);
 				if(read(fd, result.bytes->get(), result.bytes->size()) != sbuf.st_size)
 					result.bytes.reset();

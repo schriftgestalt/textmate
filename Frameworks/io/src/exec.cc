@@ -27,7 +27,12 @@ namespace io
 					posix_spawnattr_t flags;
 					if(posix_spawnattr_init(&flags) == 0)
 					{
+#if defined(GNUSTEP)
+						// glibc has no POSIX_SPAWN_CLOEXEC_DEFAULT: close the descriptors past stderr.
+						if(posix_spawn_file_actions_addclosefrom_np(&fileActions, STDERR_FILENO + 1) == 0 && posix_spawnattr_setflags(&flags, POSIX_SPAWN_SETSIGDEF) == 0)
+#else
 						if(posix_spawnattr_setflags(&flags, POSIX_SPAWN_SETSIGDEF|POSIX_SPAWN_CLOEXEC_DEFAULT) == 0)
+#endif
 						{
 							std::vector<char*> argv(args.size() + 1);
 							std::transform(args.begin(), args.end(), argv.begin(), [](std::string const& str){ return (char*)str.c_str(); });
