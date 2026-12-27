@@ -5,7 +5,8 @@
 #import <ns/src/ns.h>
 
 NSURL* const kURLLocationComputer  = [[NSURL alloc] initWithString:@"computer:///"];
-NSURL* const kURLLocationFavorites = [[NSURL alloc] initFileURLWithPath:[NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/TextMate/Favorites"] isDirectory:YES];
+// Made before main() sets oak::application_t's support folder, so from the search path as that is.
+NSURL* const kURLLocationFavorites = [[NSURL alloc] initFileURLWithPath:[NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"TextMate/Favorites"] isDirectory:YES];
 
 @interface FileItem ()
 @property (nonatomic, readonly) BOOL alwaysShowFileExtension;

@@ -1,6 +1,7 @@
 #import "AppController.h"
 #import "OakMainMenu.h"
 #import "Favorites.h"
+#import <OakSystem/src/application.h>
 #import "AboutWindowController.h"
 #import "TextMateResponderActions.h"
 #import "TMPlugInController.h"
@@ -465,7 +466,7 @@ BOOL HasDocumentWindow (NSArray* windows)
 #endif
 
 	settings_t::set_default_settings_path([[[NSBundle mainBundle] pathForResource:@"Default" ofType:@"tmProperties"] fileSystemRepresentation]);
-	settings_t::set_global_settings_path(path::join(path::home(), "Library/Application Support/TextMate/Global.tmProperties"));
+	settings_t::set_global_settings_path(oak::application_t::support("Global.tmProperties"));
 
 	[NSUserDefaults.standardUserDefaults registerDefaults:@{
 		@"NSRecentDocumentsLimit": @25,

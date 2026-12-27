@@ -1,6 +1,7 @@
 #import "OakEncodingPopUpButton.h"
 #import <OakFoundation/src/OakFoundation.h>
 #import <OakFoundation/src/NSString Additions.h>
+#import <OakSystem/src/application.h>
 #import <io/src/path.h>
 #import <ns/src/ns.h>
 #import <text/src/parse.h>
@@ -26,7 +27,7 @@ namespace // encoding_list
 	{
 		std::vector<charset_t> res;
 
-		std::string path = path::join(path::home(), "Library/Application Support/TextMate/Charsets.plist");
+		std::string path = oak::application_t::support("Charsets.plist");
 		if(!path::exists(path))
 			path = to_s([[NSBundle bundleForClass:[OakEncodingPopUpButton class]] pathForResource:@"Charsets" ofType:@"plist"]);
 
