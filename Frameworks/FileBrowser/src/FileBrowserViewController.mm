@@ -84,7 +84,11 @@ static NSMutableIndexSet* MutableLongestCommonSubsequence (NSArray* lhs, NSArray
 	return res;
 }
 
-@interface FileBrowserViewController () <NSMenuDelegate, NSMenuItemValidation, NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate, QLPreviewPanelDataSource, OakUserDefaultsObserver>
+@interface FileBrowserViewController () <NSMenuDelegate, NSMenuItemValidation, NSOutlineViewDataSource, NSOutlineViewDelegate, NSTextFieldDelegate,
+#if !defined(GNUSTEP) // GNUstep has no Quick Look
+QLPreviewPanelDataSource,
+#endif
+OakUserDefaultsObserver>
 {
 	NSUndoManager* _fileBrowserUndoManager;
 	NSArray<FileItem*>* _previewItems;
@@ -984,6 +988,10 @@ static NSMutableIndexSet* MutableLongestCommonSubsequence (NSArray* lhs, NSArray
 	}
 	else if(menuItem.action == @selector(toggleQuickLookPreview:))
 	{
+#if defined(GNUSTEP)
+		menuItem.hidden = YES;
+		res = NO;
+#else
 		if([QLPreviewPanel sharedPreviewPanelExists] && [QLPreviewPanel sharedPreviewPanel].isVisible)
 			menuItem.title = @"Close Quick Look";
 		else if(self.previewableItems.count == 0)
@@ -992,6 +1000,7 @@ static NSMutableIndexSet* MutableLongestCommonSubsequence (NSArray* lhs, NSArray
 			menuItem.title = [NSString stringWithFormat:@"Quick Look “%@”", self.previewableItems.firstObject.localizedName];
 		else
 			menuItem.title = [NSString stringWithFormat:@"Quick Look %ld Items", self.previewableItems.count];
+#endif
 	}
 	else if(menuItem.action == @selector(toggleShowInvisibles:))
 		menuItem.dynamicTitle = self.showExcludedItems ? @"Hide Invisible Files" : @"Show Invisible Files";
@@ -2112,6 +2121,12 @@ static NSMutableIndexSet* MutableLongestCommonSubsequence (NSArray* lhs, NSArray
 	return [self.selectedItems filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"previewItemURL != nil"]];
 }
 
+#if defined(GNUSTEP)
+- (void)toggleQuickLookPreview:(id)sender
+{
+	NSBeep();
+}
+#else
 - (void)toggleQuickLookPreview:(id)sender
 {
 	if([QLPreviewPanel sharedPreviewPanelExists] && [[QLPreviewPanel sharedPreviewPanel] isVisible])
@@ -2150,6 +2165,7 @@ static NSMutableIndexSet* MutableLongestCommonSubsequence (NSArray* lhs, NSArray
 {
 	return [self imageRectOfItem:item];
 }
+#endif
 
 - (NSRect)imageRectOfItem:(FileItem*)item
 {
@@ -2167,6 +2183,7 @@ static NSMutableIndexSet* MutableLongestCommonSubsequence (NSArray* lhs, NSArray
 	return NSZeroRect;
 }
 
+#if !defined(GNUSTEP)
 - (BOOL)previewPanel:(QLPreviewPanel*)previewPanel handleEvent:(NSEvent*)event
 {
 	std::string const eventString = to_s(event);
@@ -2179,6 +2196,7 @@ static NSMutableIndexSet* MutableLongestCommonSubsequence (NSArray* lhs, NSArray
 	}
 	return NO;
 }
+#endif
 
 // ============
 // = Services =
