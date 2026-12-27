@@ -1,7 +1,11 @@
 #ifndef ODB_EDITOR_SUITE_H_AT0LJGEF
 #define ODB_EDITOR_SUITE_H_AT0LJGEF
 
+#if defined(GNUSTEP)
+// The ODB editor suite is sent as Apple events, which GNUstep has none of.
+#else
 bool DidHandleODBEditorEvent (AppleEvent const* event);
+#endif
 
 // optional paramters to 'aevt'/'odoc'
 #define keyServerID                'FSnd'

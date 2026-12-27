@@ -71,7 +71,11 @@ static NSURL* CanonicalURL (NSURL* url, BOOL isDirectoryFlag = YES)
 		for(NSURL* documentURL in _documentURLs)
 		{
 			NSMutableSet<NSURL*>* appURLs = [NSMutableSet set];
+#if defined(GNUSTEP)
+			NSArray<NSURL*>* appURLsArray = [NSWorkspace.sharedWorkspace URLsForApplicationsToOpenURL:documentURL];
+#else
 			NSArray<NSURL*>* appURLsArray = (NSArray*)CFBridgingRelease(LSCopyApplicationURLsForURL((__bridge CFURLRef)documentURL, kLSRolesAll));
+#endif
 			for(NSURL* appURL in appURLsArray)
 				[appURLs addObject:CanonicalURL(appURL)];
 
@@ -116,6 +120,12 @@ static NSURL* CanonicalURL (NSURL* url, BOOL isDirectoryFlag = YES)
 
 - (void)openDocumentURLs:(NSArray<NSURL*>*)documentURLs withApplicationURL:(NSURL*)applicationURL
 {
+#if defined(GNUSTEP)
+	// GNUstep has no Apple events, but its workspace opens several documents in the application at a URL.
+	NSError* err = nil;
+	if(![NSWorkspace.sharedWorkspace openURLs:documentURLs withApplicationAtURL:applicationURL options:NSWorkspaceLaunchDefault configuration:@{ } error:&err])
+		NSLog(@"%@: %@", applicationURL, err.localizedDescription);
+#else
 	// Since we can have multiple applications for the same bundle identifier, e.g. Xcode release and beta, we must open by URL.
 	// Unfortunately the API that is URL-based does not allow opening multiple documents at once, so we use AppleScript.
 
@@ -138,6 +148,7 @@ static NSURL* CanonicalURL (NSURL* url, BOOL isDirectoryFlag = YES)
 	NSError* err = nil;
 	if(![NSWorkspace.sharedWorkspace launchApplicationAtURL:applicationURL options:NSWorkspaceLaunchDefault configuration:launchOptions error:&err])
 		NSLog(@"%@: %@", applicationURL, err.localizedDescription);
+#endif
 }
 
 // ==========================
