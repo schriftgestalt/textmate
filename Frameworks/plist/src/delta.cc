@@ -65,7 +65,7 @@ static void delta_plist_helper (plist::dictionary_t const& oldDict, plist::dicti
 		{
 			delta_plist_helper(oak::get<plist::dictionary_t>(oldValue->second), oak::get<plist::dictionary_t>(newValue.second), changed, deleted, newPath);
 		}
-		else if(oldValue == oldDict.end() || !equal(oldValue->second, newValue.second))
+		else if(oldValue == oldDict.end() || !::equal(oldValue->second, newValue.second))
 		{
 			std::transform(newPath.begin(), newPath.end(), newPath.begin(), &encode_key);
 			changed.emplace(text::join(newPath, "."), newValue.second);
