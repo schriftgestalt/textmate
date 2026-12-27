@@ -1,6 +1,31 @@
 #import "OakSound.h"
 #import <io/src/path.h>
 
+#if defined(GNUSTEP)
+// The desktop’s sounds, from the freedesktop sound theme.
+void OakPlayUISound (OakSoundIdentifier aSound)
+{
+	static NSDictionary<NSNumber*, NSString*>* const names = @{
+		@(OakSoundDidTrashItemUISound):         @"trash-empty",
+		@(OakSoundDidMoveItemUISound):          @"device-added",
+		@(OakSoundDidCompleteSomethingUISound): @"complete",
+		@(OakSoundDidBeginRecordingUISound):    @"service-login",
+		@(OakSoundDidEndRecordingUISound):      @"service-logout",
+	};
+	static NSMutableDictionary<NSNumber*, NSSound*>* sounds = [NSMutableDictionary dictionary];
+
+	NSSound* sound = sounds[@(aSound)];
+	if(!sound)
+	{
+		NSString* path = [NSString stringWithFormat:@"/usr/share/sounds/freedesktop/stereo/%@.oga", names[@(aSound)]];
+		if(!(sound = [[NSSound alloc] initWithContentsOfFile:path byReference:YES]))
+			return;
+		sounds[@(aSound)] = sound;
+	}
+	[sound stop];
+	[sound play];
+}
+#else
 void OakPlayUISound (OakSoundIdentifier aSound)
 {
 	struct sound_info_t
@@ -45,3 +70,4 @@ void OakPlayUISound (OakSoundIdentifier aSound)
 		}
 	}
 }
+#endif
