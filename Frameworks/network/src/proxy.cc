@@ -4,6 +4,15 @@
 #include <oak/debug.h>
 #include <cf/src/cf.h>
 
+#if defined(GNUSTEP)
+// Linux keeps proxies in http_proxy, https_proxy and no_proxy, which libcurl
+// reads itself when it is given no proxy.
+proxy_settings_t get_proxy_settings (std::string const& url)
+{
+	return proxy_settings_t(false);
+}
+#else
+
 static proxy_settings_t user_pw_settings (CFStringRef server, CFNumberRef portNumber)
 {
 	std::string user = NULL_STR, pw = NULL_STR;
@@ -215,3 +224,4 @@ proxy_settings_t get_proxy_settings (std::string const& url)
 
 	return res;
 }
+#endif
