@@ -54,8 +54,8 @@
 #endif
 #import <CoreFoundation/CoreFoundation.h>
 #import <dispatch/dispatch.h>
+#import <CoreServices/CoreServices.h> // GNUstep's CoreBase has its FSEvents
 #if !defined(GNUSTEP)
-#import <CoreServices/CoreServices.h>
 #import <Security/Security.h>
 #import <ServiceManagement/ServiceManagement.h>
 #import <SystemConfiguration/SystemConfiguration.h>
