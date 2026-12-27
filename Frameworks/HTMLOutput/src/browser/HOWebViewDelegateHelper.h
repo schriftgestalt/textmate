@@ -1,3 +1,4 @@
+#if !defined(GNUSTEP) // WebKit’s WebView, which GNUstep’s WebKit doesn’t have: see OakHTMLOutputView.mm
 @protocol HOWebViewDelegateHelperProtocol
 @property (nonatomic) NSString* statusText;
 @end
@@ -6,3 +7,4 @@
 @property (nonatomic, weak) id /*<HOWebViewDelegateHelperProtocol>*/ delegate;
 @property (nonatomic) BOOL needsNewWebView;
 @end
+#endif

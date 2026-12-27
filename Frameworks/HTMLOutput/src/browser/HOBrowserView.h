@@ -1,3 +1,4 @@
+#if !defined(GNUSTEP) // WebKit’s WebView, which GNUstep’s WebKit doesn’t have: see OakHTMLOutputView.mm
 #import <oak/misc.h>
 
 @class HOStatusBar;
@@ -8,3 +9,4 @@
 @property (nonatomic, readonly) HOStatusBar* statusBar;
 - (void)setUpdatesProgress:(BOOL)flag;
 @end
+#endif

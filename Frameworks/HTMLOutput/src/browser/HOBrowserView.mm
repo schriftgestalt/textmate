@@ -1,3 +1,4 @@
+#if !defined(GNUSTEP) // WebKit’s WebView, which GNUstep’s WebKit doesn’t have: see OakHTMLOutputView.mm
 #import "HOBrowserView.h"
 #import "HOWebViewDelegateHelper.h"
 #import "HOStatusBar.h"
@@ -211,3 +212,4 @@ in the hierachy returns YES, the key (equivalent) event is then passed to the me
 	_statusBar.progress     = 0;
 }
 @end
+#endif

@@ -1,3 +1,4 @@
+#if !defined(GNUSTEP) // WebKit’s WebView, which GNUstep’s WebKit doesn’t have: see OakHTMLOutputView.mm
 #import "HOJSBridge.h"
 #import "add_to_buffer.h"
 #import <OakAppKit/src/NSAlert Additions.h>
@@ -333,3 +334,4 @@
 	[self cancelCommand];
 }
 @end
+#endif

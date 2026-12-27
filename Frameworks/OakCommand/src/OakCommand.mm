@@ -636,8 +636,10 @@ static pid_t run_command (dispatch_group_t rootGroup, std::string const& cmd, in
 {
 	if(id target = [self targetForAction:_cmd])
 		[target discardHTMLOutputView:htmlOutputView];
+#if !defined(GNUSTEP) // GNUstep’s WKWebView has no UI delegate
 	else if(id delegate = htmlOutputView.webView.UIDelegate)
 		[delegate performSelector:@selector(webViewClose:) withObject:htmlOutputView.webView];
+#endif
 }
 
 - (void)showToolTip:(NSString*)aToolTip
@@ -676,7 +678,9 @@ static pid_t run_command (dispatch_group_t rootGroup, std::string const& cmd, in
 + (void)load
 {
 	[self registerClass:self];
+#if !defined(GNUSTEP) // GNUstep’s HTML output reads the scheme itself, see OakHTMLOutputView.mm
 	[WebView registerURLSchemeAsLocal:kOakFileHandleURLScheme];
+#endif
 }
 
 + (BOOL)canInitWithRequest:(NSURLRequest*)request                            { return [request.URL.scheme isEqualToString:kOakFileHandleURLScheme]; }

@@ -1,3 +1,4 @@
+#if !defined(GNUSTEP) // WebKit’s WebView, which GNUstep’s WebKit doesn’t have: see OakHTMLOutputView.mm
 #import "HOStatusBar.h"
 #import <OakAppKit/src/NSImage Additions.h>
 #import <OakAppKit/src/OakUIConstructionFunctions.h>
@@ -177,3 +178,4 @@ static NSTextField* OakCreateTextField ()
 	self.indeterminateProgress = value == 0;
 }
 @end
+#endif
