@@ -3,6 +3,320 @@
 #include <cf/src/cf.h>
 #include <oak/debug.h>
 
+#if defined(GNUSTEP)
+#include <sys/inotify.h>
+#include <atomic>
+#include <set>
+
+// ===================================================================
+// = The FSEvents API that events_t uses, on Linux's inotify.        =
+// = Folders are watched recursively, as FSEvents does, up to        =
+// = kMaxWatches folders and on the watched folder's file system.    =
+// = inotify keeps no history: replaying history is reporting that   =
+// = the whole folder must be scanned, then that history is done.    =
+// ===================================================================
+
+namespace
+{
+	typedef uint64_t FSEventStreamEventId;
+	typedef uint32_t FSEventStreamEventFlags;
+
+	enum : FSEventStreamEventFlags {
+		kFSEventStreamCreateFlagNone           = 0x00,
+		kFSEventStreamEventFlagMustScanSubDirs = 0x01,
+		kFSEventStreamEventFlagHistoryDone     = 0x10,
+	};
+
+	struct inotify_stream_t;
+	typedef inotify_stream_t* FSEventStreamRef;
+	typedef inotify_stream_t const* ConstFSEventStreamRef;
+	typedef void (*FSEventStreamCallback) (ConstFSEventStreamRef, void*, size_t, void*, FSEventStreamEventFlags const[], FSEventStreamEventId const[]);
+
+	struct FSEventStreamContext
+	{
+		CFIndex version;
+		void* info;
+		void const* (*retain) (void const*);
+		void (*release) (void const*);
+		CFStringRef (*copyDescription) (void const*);
+	};
+
+	// Event ids grow across launches, as FSEvents' do, so a saved id is older than new ones.
+	static std::atomic<uint64_t>& event_counter ()
+	{
+		static std::atomic<uint64_t> counter(uint64_t(time(nullptr)) << 20);
+		return counter;
+	}
+
+	static FSEventStreamEventId FSEventsGetCurrentEventId ()
+	{
+		return event_counter();
+	}
+
+	struct inotify_stream_t
+	{
+		struct event_t { std::string path; FSEventStreamEventFlags flags; FSEventStreamEventId id; };
+
+		struct state_t : std::enable_shared_from_this<state_t>
+		{
+			static size_t const kMaxWatches = 8192;
+			static uint32_t const kMask = IN_CREATE|IN_DELETE|IN_MODIFY|IN_ATTRIB|IN_CLOSE_WRITE|IN_MOVED_FROM|IN_MOVED_TO|IN_DELETE_SELF|IN_MOVE_SELF|IN_ONLYDIR|IN_DONT_FOLLOW;
+
+			FSEventStreamCallback callback;
+			void* info;
+			inotify_stream_t const* stream;
+			std::string root;
+			dev_t device = 0;
+			double latency;
+			int fd = -1;
+			dispatch_queue_t queue = nullptr;
+			dispatch_source_t source = nullptr;
+
+			std::mutex mutex; // guards what follows
+			std::map<int, std::string> watches;
+			std::map<std::string, FSEventStreamEventFlags> pending;
+			std::vector<event_t> history;
+			bool scheduled = false;
+			bool invalid = false;
+
+			~state_t ()
+			{
+				if(queue)
+					dispatch_release(queue);
+			}
+
+			void add_watches (std::string const& dir)
+			{
+				std::vector<std::string> folders(1, dir);
+				while(!folders.empty() && watches.size() < kMaxWatches)
+				{
+					std::string folder = folders.back();
+					folders.pop_back();
+
+					struct stat buf;
+					if(lstat(folder.c_str(), &buf) != 0 || !S_ISDIR(buf.st_mode) || buf.st_dev != device)
+						continue;
+
+					int wd = inotify_add_watch(fd, folder.c_str(), kMask);
+					if(wd == -1)
+						continue;
+					watches[wd] = folder;
+
+					if(DIR* d = opendir(folder.c_str()))
+					{
+						while(struct dirent* entry = readdir(d))
+						{
+							if(strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0)
+								continue;
+							if(entry->d_type == DT_DIR || entry->d_type == DT_UNKNOWN)
+								folders.push_back(path::join(folder, entry->d_name));
+						}
+						closedir(d);
+					}
+				}
+			}
+
+			// Called on queue when inotify has events.
+			void read_events ()
+			{
+				alignas(struct inotify_event) char buffer[16 * 1024];
+				std::lock_guard<std::mutex> lock(mutex);
+				ssize_t len;
+				while((len = read(fd, buffer, sizeof(buffer))) > 0)
+				{
+					for(char* ptr = buffer; ptr < buffer + len; )
+					{
+						struct inotify_event const* event = (struct inotify_event const*)ptr;
+						ptr += sizeof(struct inotify_event) + event->len;
+
+						if(event->mask & IN_Q_OVERFLOW)
+						{
+							pending[root] |= kFSEventStreamEventFlagMustScanSubDirs;
+							continue;
+						}
+
+						auto it = watches.find(event->wd);
+						if(it == watches.end())
+							continue;
+						std::string const folder = it->second;
+
+						if(event->mask & IN_IGNORED)
+						{
+							watches.erase(it);
+							continue;
+						}
+
+						FSEventStreamEventFlags flags = 0;
+						if((event->mask & IN_ISDIR) && (event->mask & (IN_CREATE|IN_MOVED_TO)) && event->len)
+						{
+							add_watches(path::join(folder, event->name));
+							flags |= kFSEventStreamEventFlagMustScanSubDirs;
+						}
+
+						if(event->mask & (IN_DELETE_SELF|IN_MOVE_SELF))
+								pending[folder == root ? root : path::parent(folder)] |= flags;
+						else	pending[folder] |= flags;
+					}
+				}
+
+				if(!pending.empty() && !scheduled)
+				{
+					scheduled = true;
+					auto state = shared_from_this();
+					dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(latency * NSEC_PER_SEC)), queue, ^{
+						state->deliver_pending();
+					});
+				}
+			}
+
+			std::vector<event_t> take_pending ()
+			{
+				std::vector<event_t> events;
+				events.swap(history);
+				for(auto const& pair : pending)
+					events.push_back({ pair.first + "/", pair.second, ++event_counter() });
+				pending.clear();
+				scheduled = false;
+				return events;
+			}
+
+			void deliver_pending ()
+			{
+				std::vector<event_t> events;
+				{
+					std::lock_guard<std::mutex> lock(mutex);
+					events = take_pending();
+				}
+				if(events.empty())
+					return;
+
+				auto state = shared_from_this();
+				dispatch_async(dispatch_get_main_queue(), ^{
+					state->call(events);
+				});
+			}
+
+			// Called on the main queue.
+			void call (std::vector<event_t> const& events)
+			{
+				{
+					std::lock_guard<std::mutex> lock(mutex);
+					if(invalid)
+						return;
+				}
+
+				std::vector<char const*> paths;
+				std::vector<FSEventStreamEventFlags> flags;
+				std::vector<FSEventStreamEventId> ids;
+				for(auto const& event : events)
+				{
+					paths.push_back(event.path.c_str());
+					flags.push_back(event.flags);
+					ids.push_back(event.id);
+				}
+				callback(stream, info, events.size(), paths.data(), flags.data(), ids.data());
+			}
+		};
+
+		inotify_stream_t (FSEventStreamCallback callback, void* info, std::string const& root, FSEventStreamEventId sinceWhen, double latency)
+		{
+			_state = std::make_shared<state_t>();
+			_state->callback = callback;
+			_state->info     = info;
+			_state->stream   = this;
+			_state->root     = root;
+			_state->latency  = latency;
+			_history         = sinceWhen != kFSEventStreamEventIdSinceNow;
+
+			struct stat buf;
+			if(stat(root.c_str(), &buf) == 0)
+				_state->device = buf.st_dev;
+			_state->fd = inotify_init1(IN_NONBLOCK|IN_CLOEXEC);
+		}
+
+		bool is_valid () const { return _state->fd != -1; }
+
+		void start ()
+		{
+			auto state = _state;
+			std::lock_guard<std::mutex> lock(state->mutex);
+			state->add_watches(state->root);
+			if(_history)
+			{
+				state->history.push_back({ state->root + "/", kFSEventStreamEventFlagMustScanSubDirs, ++event_counter() });
+				state->history.push_back({ "", kFSEventStreamEventFlagHistoryDone, FSEventsGetCurrentEventId() });
+				_history = false;
+			}
+
+			state->queue  = dispatch_queue_create("org.textmate.fs-events", DISPATCH_QUEUE_SERIAL);
+			state->source = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, state->fd, 0, state->queue);
+			dispatch_source_set_event_handler(state->source, ^{ state->read_events(); });
+			dispatch_resume(state->source);
+		}
+
+		// Delivers what has happened, the history first, before returning.
+		void flush_sync ()
+		{
+			std::vector<event_t> events;
+			{
+				std::lock_guard<std::mutex> lock(_state->mutex);
+				events = _state->take_pending();
+			}
+			if(!events.empty())
+				_state->call(events);
+		}
+
+		void invalidate ()
+		{
+			auto state = _state;
+			{
+				std::lock_guard<std::mutex> lock(state->mutex);
+				state->invalid = true;
+			}
+			if(state->source)
+			{
+				// Blocks still queued hold the state, which they find invalid.
+				dispatch_source_t source = state->source;
+				dispatch_source_set_cancel_handler(source, ^{
+					close(state->fd);
+					dispatch_release(source);
+				});
+				dispatch_source_cancel(source);
+				state->source = nullptr;
+			}
+			else if(state->fd != -1)
+			{
+				close(state->fd);
+			}
+			_state.reset();
+		}
+
+	private:
+		std::shared_ptr<state_t> _state;
+		bool _history;
+	};
+
+	static FSEventStreamRef FSEventStreamCreate (CFAllocatorRef, FSEventStreamCallback callback, FSEventStreamContext* context, CFArrayRef pathsToWatch, FSEventStreamEventId sinceWhen, CFTimeInterval latency, FSEventStreamEventFlags)
+	{
+		std::string root = cf::to_s((CFStringRef)CFArrayGetValueAtIndex(pathsToWatch, 0));
+		auto stream = new inotify_stream_t(callback, context->info, root, sinceWhen, latency);
+		if(stream->is_valid())
+			return stream;
+		stream->invalidate();
+		delete stream;
+		return nullptr;
+	}
+
+	// Events come on the main queue, which is the main thread's run loop.
+	static void FSEventStreamScheduleWithRunLoop (FSEventStreamRef, CFRunLoopRef, CFStringRef) { }
+	static void FSEventStreamStart (FSEventStreamRef stream)     { stream->start(); }
+	static void FSEventStreamFlushSync (FSEventStreamRef stream) { stream->flush_sync(); }
+	static void FSEventStreamStop (FSEventStreamRef)             { }
+	static void FSEventStreamInvalidate (FSEventStreamRef stream) { stream->invalidate(); }
+	static void FSEventStreamRelease (FSEventStreamRef stream)   { delete stream; }
+}
+#endif
+
 namespace
 {
 	bool operator== (timespec const& lhs, timespec const& rhs)

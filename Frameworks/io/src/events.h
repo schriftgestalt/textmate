@@ -1,6 +1,11 @@
 #ifndef FS_EVENTS_H_E5F4DSTS
 #define FS_EVENTS_H_E5F4DSTS
 
+#if defined(GNUSTEP)
+// GNUstep has no FSEvents: events.cc watches with inotify.
+static uint64_t const kFSEventStreamEventIdSinceNow = UINT64_MAX;
+#endif
+
 namespace fs
 {
 	struct event_callback_t
