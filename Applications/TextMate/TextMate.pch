@@ -46,9 +46,8 @@
 #import <AudioToolbox/AudioToolbox.h>
 #endif
 #import <Carbon/Carbon.h>
-#if !defined(GNUSTEP)
 #import <CommonCrypto/CommonDigest.h>
-#else
+#if defined(GNUSTEP)
 // On macOS, Carbon brings in Core Graphics and Core Text.
 #import <CoreGraphics/CoreGraphics.h>
 #import <CoreText/CoreText.h>
@@ -107,11 +106,10 @@
 #import <sys/ioctl.h>
 #import <sys/mount.h>
 #import <sys/param.h>
+#import <sys/resource.h>
 #import <sys/socket.h>
 #import <sys/stat.h>
-#if !defined(GNUSTEP)
 #import <sys/sysctl.h>
-#endif
 #import <sys/time.h>
 #import <sys/times.h>
 #if !defined(GNUSTEP)
