@@ -2502,7 +2502,9 @@ static NSString* OTVPyrightConfigByDisablingRule (NSString* contents, NSString* 
 	NSRect viewRect = NSAccessibilityFrameInView(self, [self visibleRect]);
 	viewRect.origin.y = [[NSScreen mainScreen] frame].size.height - (viewRect.origin.y + viewRect.size.height);
 	selectedRect.origin.y = [[NSScreen mainScreen] frame].size.height - (selectedRect.origin.y + selectedRect.size.height);
+#if !defined(GNUSTEP) // macOS’s Zoom follows the insertion point; GNUstep has no screen zoom to tell
 	UAZoomChangeFocus(&viewRect, &selectedRect, kUAZoomFocusTypeInsertionPoint);
+#endif
 }
 
 // ================
@@ -4153,8 +4155,10 @@ static char const* kOakMenuItemTitle = "OakMenuItemTitle";
 
 	selectionString = [aSelectionString copy];
 	NSAccessibilityPostNotification(self, NSAccessibilitySelectedTextChangedNotification);
+#if !defined(GNUSTEP)
 	if(UAZoomEnabled())
 		[self performSelector:@selector(updateZoom:) withObject:self afterDelay:0];
+#endif
 	if(isUpdatingSelection)
 		return;
 
