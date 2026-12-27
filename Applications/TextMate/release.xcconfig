@@ -72,6 +72,10 @@ OTHER_LDFLAGS = $(CAPNP_LIBRARY) $(KJ_LIBRARY) -lcurl -liconv
 // SQLite (kvdb) is linked by its module map on macOS.
 GNUSTEP_PKG_CONFIG_PATH = $(TEXTMATE_DEPS_DIR)/gnustep/lib/pkgconfig
 GNUSTEP_PKG_CONFIG_PACKAGES = capnp libcrypto libcurl sqlite3 uuid
+// ProjectCenter's Deployment: the application is built for Debian with the GTK4Adwaita theme,
+// which draws its controls with GTK 4 and libadwaita.
+GNUSTEP_DISTRIBUTIONS = Debian
+GNUSTEP_DEBIAN_THEME = GTK4Adwaita
 PRODUCT_BUNDLE_IDENTIFIER = com.macromates.${PRODUCT_NAME:rfc1034identifier}
 PRODUCT_NAME = $(TARGET_NAME)
 SDKROOT = macosx
