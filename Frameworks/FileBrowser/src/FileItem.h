@@ -3,7 +3,11 @@ extern NSURL* const kURLLocationFavorites;
 
 @class OakFinderTag;
 
+#if defined(GNUSTEP) // GNUstep has no Quick Look
+@interface FileItem : NSObject
+#else
 @interface FileItem : NSObject <QLPreviewItem>
+#endif
 @property (nonatomic) NSURL* URL;
 
 @property (nonatomic, readonly) NSURL* fileReferenceURL;
