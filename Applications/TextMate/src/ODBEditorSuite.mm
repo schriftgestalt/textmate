@@ -1,3 +1,4 @@
+#if !defined(GNUSTEP) // The ODB editor suite is sent as Apple events
 #include "ODBEditorSuite.h"
 #include <cf/src/cf.h>
 #include <document/src/OakDocument.h>
@@ -187,3 +188,4 @@ bool DidHandleODBEditorEvent (AppleEvent const* event)
 	}
 	return false;
 }
+#endif

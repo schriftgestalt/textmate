@@ -47,6 +47,37 @@
 	}
 }
 
+#if defined(GNUSTEP)
+// GNUstep has no Apple events, so no ODB editor suite, and gives URLs to
+// -application:openURLs: instead of GetURLScriptCommand.
+- (BOOL)application:(NSApplication*)theApplication openFile:(NSString*)aPath
+{
+	OakOpenDocuments(@[ aPath ]);
+	return YES;
+}
+
+- (void)application:(NSApplication*)sender openFiles:(NSArray*)filenames
+{
+	OakOpenDocuments(filenames);
+	[sender replyToOpenOrPrint:NSApplicationDelegateReplySuccess];
+}
+
+- (void)application:(NSApplication*)sender openURLs:(NSArray<NSURL*>*)urls
+{
+	for(NSURL* url in urls)
+	{
+		if(url.isFileURL)
+			OakOpenDocuments(@[ url.path ]);
+		else if([url.scheme isEqualToString:@"txmt"])
+		{
+			NSString* urlString = url.absoluteString; // txmt:open?… is read as txmt://open?…, as GetURLScriptCommand does
+			if(![urlString hasPrefix:@"txmt://"])
+				urlString = [@"txmt://" stringByAppendingString:[urlString substringFromIndex:5]];
+			[self handleTxMtURL:[NSURL URLWithString:urlString]];
+		}
+	}
+}
+#else
 - (BOOL)application:(NSApplication*)theApplication openFile:(NSString*)aPath
 {
 	if(!DidHandleODBEditorEvent([[NSAppleEventManager.sharedAppleEventManager currentAppleEvent] aeDesc]))
@@ -60,6 +91,7 @@
 		OakOpenDocuments(filenames);
 	[sender replyToOpenOrPrint:NSApplicationDelegateReplySuccess];
 }
+#endif
 
 - (BOOL)applicationOpenUntitledFile:(NSApplication*)theApplication
 {

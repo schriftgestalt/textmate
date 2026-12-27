@@ -1,3 +1,4 @@
+#if !defined(GNUSTEP) // GNUstep gives URLs to -application:openURLs:, in AppController
 @interface GetURLScriptCommand : NSScriptCommand
 @end
 
@@ -11,3 +12,4 @@
 	return nil;
 }
 @end
+#endif
