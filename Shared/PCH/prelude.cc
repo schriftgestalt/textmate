@@ -21,8 +21,8 @@
 #include <numeric>
 #include <random>
 #include <thread>
-#include <boost/crc.hpp>
-#include <boost/variant.hpp>
+#include <oak/crc32.h>
+#include <oak/variant.h>
 #include <sparsehash/dense_hash_map>
 
 #endif /* end of include guard: PRELUDE_CC_PCH_U5CKEP2N */

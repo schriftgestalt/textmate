@@ -1,7 +1,10 @@
 #ifndef PARSER_FWD_H_T20BLRIP
 #define PARSER_FWD_H_T20BLRIP
 
-#define RW(t) boost::recursive_wrapper<t>
+#include <oak/variant.h>
+#include <vector>
+
+#define RW(t) oak::recursive_wrapper<t>
 
 namespace parser
 {
@@ -17,7 +20,7 @@ namespace parser
 	struct case_change_t;
 	struct code_t;
 
-	typedef boost::variant<
+	typedef std::variant<
 		RW(text_t),
 		RW(placeholder_t), RW(placeholder_transform_t), RW(placeholder_choice_t),
 		RW(variable_t), RW(variable_transform_t), RW(variable_fallback_t), RW(variable_condition_t), RW(variable_change_t),
