@@ -98,6 +98,7 @@ static void launch_app (bool disableUntitled)
 
 static void install_auth_tool ()
 {
+#if !defined(GNUSTEP) // Linux has no Authorization Services for the privileged tool.
 	if(geteuid() == 0 && (!path::exists(kAuthToolPath) || !path::exists(kAuthPlistPath) || AuthorizationRightGet(kAuthRightName, nullptr) == errAuthorizationDenied))
 	{
 		NSURL* toolURL = [find_app() URLByAppendingPathComponent:@"Contents/Resources/PrivilegedTool"];
@@ -123,6 +124,7 @@ static void install_auth_tool ()
 				fprintf(stderr, "%s: %s\n", arg0, strerror(WEXITSTATUS(status)));
 		}
 	}
+#endif
 }
 
 static void usage (FILE* io)
@@ -281,7 +283,9 @@ int main (int argc, char const* argv[])
 {
 	extern char* optarg;
 	extern int optind;
+#if !defined(GNUSTEP)
 	extern int optreset;
+#endif
 
 	static struct option const longopts[] = {
 		{ "async",            no_argument,         0,      'a'   },
@@ -330,7 +334,11 @@ int main (int argc, char const* argv[])
 
 	for(auto const& arg : args)
 	{
+#if defined(GNUSTEP)
+		optind = 0; // glibc has no optreset: an optind of 0 starts over.
+#else
 		optind = 1;
+#endif
 
 		int ch;
 		while((ch = getopt_long(arg.argc, (char**)arg.argv, "ac:dehl:m:p:rs:t:u:vw", longopts, nullptr)) != -1)
@@ -360,7 +368,9 @@ int main (int argc, char const* argv[])
 			}
 		}
 
+#if !defined(GNUSTEP)
 		optreset = 1;
+#endif
 	}
 
 	argc -= optind;
@@ -406,9 +416,12 @@ int main (int argc, char const* argv[])
 	}
 
 	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
-	struct sockaddr_un addr = { 0, AF_UNIX };
+	struct sockaddr_un addr = { };
+	addr.sun_family = AF_UNIX;
 	strcpy(addr.sun_path, socket_path());
+#if !defined(GNUSTEP) // Linux’s sockaddr_un has no length
 	addr.sun_len = SUN_LEN(&addr);
+#endif
 
 	int rc = -1;
 	for(size_t i = 0; i < 10; ++i)

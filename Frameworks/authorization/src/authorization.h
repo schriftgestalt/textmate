@@ -6,6 +6,20 @@
 
 namespace osx
 {
+#if defined(GNUSTEP)
+	// Linux has no Authorization Services: no right is ever obtained, so a
+	// file that needs one is neither read nor saved through the privileged tool.
+	struct authorization_t
+	{
+		authorization_t () { }
+		authorization_t (std::string const& hex) { }
+
+		bool check_right (std::string const& right) const  { return false; }
+		bool obtain_right (std::string const& right) const { return false; }
+
+		operator std::string () const { return ""; }
+	};
+#else
 	struct authorization_t
 	{
 		authorization_t () : helper(std::make_shared<helper_t>()) { }
@@ -97,6 +111,7 @@ namespace osx
 
 		std::shared_ptr<helper_t> helper;
 	};
+#endif
 
 } /* osx */
 

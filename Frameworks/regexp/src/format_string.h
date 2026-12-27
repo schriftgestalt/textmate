@@ -4,6 +4,7 @@
 #include "parser_fwd.h"
 #include "regexp.h"
 #include <oak/debug.h>
+#include <optional>
 
 namespace format_string
 {

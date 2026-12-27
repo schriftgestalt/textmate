@@ -23,10 +23,13 @@ connection_t::connection_t (int socket) : _socket(socket)
 connection_t::connection_t (std::string const& socketPath)
 {
 	_socket = socket(AF_UNIX, SOCK_STREAM, 0);
-	struct sockaddr_un addr = { 0, AF_UNIX };
+	struct sockaddr_un addr = { };
+	addr.sun_family = AF_UNIX;
 	ASSERT_LT(socketPath.size(), sizeof(addr.sun_path));
 	strcpy(addr.sun_path, socketPath.c_str());
+#if !defined(GNUSTEP) // Linux’s sockaddr_un has no length
 	addr.sun_len = SUN_LEN(&addr);
+#endif
 
 	connect(_socket, (sockaddr*)&addr, sizeof(addr));
 }

@@ -72,8 +72,12 @@ connection_t connect_to_auth_server (osx::authorization_t const& auth, bool retr
 		int fd = socket(AF_UNIX, SOCK_STREAM, 0);
 		if(fd != -1)
 		{
-			struct sockaddr_un addr = { 0, AF_UNIX, kAuthSocketPath };
+			struct sockaddr_un addr = { };
+			addr.sun_family = AF_UNIX;
+			strcpy(addr.sun_path, kAuthSocketPath);
+#if !defined(GNUSTEP) // Linux’s sockaddr_un has no length
 			addr.sun_len = SUN_LEN(&addr);
+#endif
 
 			if(connect(fd, (sockaddr*)&addr, sizeof(addr)) != -1)
 			{

@@ -2,8 +2,10 @@
 #import <oak/oak.h>
 #import <text/src/format.h>
 
+#if !defined(GNUSTEP) // GNUstep has no ExceptionHandling framework; it logs uncaught exceptions itself.
 @interface OakExceptionHandlerDelegate : NSObject { }
 @end
+#endif
 
 std::string OakStackDump (int linesToSkip)
 {
@@ -37,14 +39,13 @@ std::string OakStackDump (int linesToSkip)
 
 		signal(SIGPIPE, SIG_DFL);
 
-		int mib[2] = { CTL_USER, USER_CS_PATH };
-		size_t len = 0;
-		sysctl(mib, 2, NULL, &len, NULL, 0);
-		if(len > PATH_MAX)
+		// The standard utilities’ PATH, as sysctl’s user.cs_path gives it on macOS.
+		size_t len = confstr(_CS_PATH, NULL, 0);
+		if(len == 0 || len > PATH_MAX)
 			_exit(EXIT_FAILURE);
 		char buf[PATH_MAX + 5];
 		strcpy(buf, "PATH=");
-		sysctl(mib, 2, buf + 5, &len, NULL, 0);
+		confstr(_CS_PATH, buf + 5, len);
 
 		char const* envp[] = { "LANG=en_US.UTF-8", "LC_CTYPE=en_US.UTF-8", buf, NULL };
 		execve(argv[0], (char* const*)argv, (char* const*)envp);
@@ -102,6 +103,7 @@ void OakPrintBadAssertion (char const* lhs, char const* op, char const* rhs, std
 	_exit(EXIT_FAILURE);
 }
 
+#if !defined(GNUSTEP)
 @implementation OakExceptionHandlerDelegate
 + (void)load
 {
@@ -128,6 +130,7 @@ void OakPrintBadAssertion (char const* lhs, char const* op, char const* rhs, std
 	return YES;
 }
 @end
+#endif
 
 void OakBadAssertion (char const* name, char const* format, ...)
 {
