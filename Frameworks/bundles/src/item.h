@@ -2,6 +2,7 @@
 #define BUNDLES_ITEM_H_H2GEVOXK
 
 #include <plist/src/plist.h>
+#include <optional>
 #include <scope/src/scope.h>
 
 namespace fs { struct node_t; }

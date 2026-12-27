@@ -48,8 +48,13 @@
 #import <Carbon/Carbon.h>
 #if !defined(GNUSTEP)
 #import <CommonCrypto/CommonDigest.h>
+#else
+// On macOS, Carbon brings in Core Graphics and Core Text.
+#import <CoreGraphics/CoreGraphics.h>
+#import <CoreText/CoreText.h>
 #endif
 #import <CoreFoundation/CoreFoundation.h>
+#import <dispatch/dispatch.h>
 #if !defined(GNUSTEP)
 #import <CoreServices/CoreServices.h>
 #import <Security/Security.h>
@@ -83,9 +88,7 @@
 //#import <glob.h>
 #import <iconv.h>
 #import <libgen.h>
-#if !defined(GNUSTEP)
 #import <malloc/malloc.h>
-#endif
 #import <math.h>
 #import <netdb.h>
 #import <netinet/in.h>

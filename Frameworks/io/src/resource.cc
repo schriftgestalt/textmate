@@ -11,6 +11,7 @@ namespace path
 		{
 			res = true;
 		}
+#if !defined(GNUSTEP) // no Launch Services file types
 		else if(CFURLRef url = CFURLCreateFromFileSystemRepresentation(kCFAllocatorDefault, (UInt8 const*)path.data(), path.size(), false))
 		{
 			LSItemInfoRecord info;
@@ -18,12 +19,14 @@ namespace path
 				res = info.filetype == kClippingTextType;
 			CFRelease(url);
 		}
+#endif
 		return res;
 	}
 
 	std::string resource (std::string const& path, ResType theType, ResID theID)
 	{
 		std::string res = NULL_STR;
+#if !defined(GNUSTEP) // no resource forks
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 		FSRef fsref;
@@ -42,6 +45,7 @@ namespace path
 			}
 		}
 #pragma clang diagnostic pop
+#endif
 		return res;
 	}
 

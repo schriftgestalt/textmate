@@ -33,7 +33,9 @@ namespace file
 		}
 
 		lseek(_fd, 0, SEEK_SET);
+#if defined(F_NOCACHE) // Linux has no way to read past the cache.
 		fcntl(_fd, F_NOCACHE, 1);
+#endif
 	}
 
 	reader_t::~reader_t ()
