@@ -112,7 +112,11 @@ static NSString* GetHardwareInfo (int field, BOOL isInteger = NO)
 
 		_extractorTask = [[NSTask alloc] init];
 		_extractorTask.launchPath     = @"/usr/bin/tar";
+#if defined(GNUSTEP) // GNU tar has no --disable-copyfile: there are no copyfile(3) metadata to leave out
+		_extractorTask.arguments      = @[ @"-jxmkC", _temporaryFileURL.filePathURL.path, @"--strip-components", @"1", @"--exclude", @"._*" ];
+#else
 		_extractorTask.arguments      = @[ @"-jxmkC", _temporaryFileURL.filePathURL.path, @"--strip-components", @"1", @"--disable-copyfile", @"--exclude", @"._*" ];
+#endif
 		_extractorTask.standardInput  = inputPipe;
 		_extractorTask.standardOutput = outputPipe;
 		_extractorTask.standardError  = errorPipe;
