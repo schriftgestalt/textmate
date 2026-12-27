@@ -90,6 +90,7 @@ static bool can_reach_host (char const* host)
 	}
 	return res;
 }
+#endif
 
 static void show_command_error (std::string const& message, oak::uuid_t const& uuid, NSWindow* window = nil, std::string commandName = NULL_STR)
 {
@@ -282,9 +283,11 @@ static NSArray* const kObservedKeyPaths = @[ @"arrayController.arrangedObjects.p
 		_titlebarViewController.view = [OakTabBarAccessoryView accessoryViewWithTabBarView:self.tabBarView];
 		[_titlebarViewController.view setFrameSize:_titlebarViewController.view.fittingSize];
 		_titlebarViewController.fullScreenMinHeight = tabBarHeight;
+#if !defined(GNUSTEP) // macOS 26’s soft edge under the tab bar: GNUstep’s theme draws the title bar its own way
 		if(@available(macOS 26.1, *)) {
 			_titlebarViewController.preferredScrollEdgeEffectStyle = NSScrollEdgeEffectStyle.softStyle;
 		}
+#endif
 		[self.window addTitlebarAccessoryViewController:_titlebarViewController];
 
 		OakAddAutoLayoutViewsToSuperview(@[ self.layoutView.view ], self.window.contentView);
