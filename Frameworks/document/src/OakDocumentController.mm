@@ -41,7 +41,11 @@ namespace
 		{
 			struct statfs sfsb;
 			if(statfs(path.c_str(), &sfsb) == 0)
+#if defined(GNUSTEP) // Linux names the file system by its magic number
+				return sfsb.f_type == 0x4d44 /* MSDOS_SUPER_MAGIC */ && sfsb.f_type == 0x2011bab0 /* EXFAT_SUPER_MAGIC */;
+#else
 				return strcasecmp(sfsb.f_fstypename, "msdos") == 0 && strcasecmp(sfsb.f_fstypename, "exfat") == 0;
+#endif
 			perrorf("is_inode_valid: statfs(\"%s\")", path.c_str());
 		}
 		return true;
