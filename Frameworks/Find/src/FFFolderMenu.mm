@@ -23,7 +23,11 @@ static NSMutableArray* FoldersAtPath (NSString* folder)
 		std::string const path = path::join(startPath, entry->d_name);
 		if(entry->d_type == DT_DIR && lstat(path.c_str(), &buf) == 0)
 		{
+#if defined(GNUSTEP) // Linux has no hidden flag: only names starting with a dot hide
+			if(!S_ISDIR(buf.st_mode))
+#else
 			if(!S_ISDIR(buf.st_mode) || (buf.st_flags & UF_HIDDEN))
+#endif
 				continue;
 
 			NSString* folderPath = [NSString stringWithCxxString:path];
