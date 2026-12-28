@@ -116,6 +116,9 @@ static NSString* SafeBasename (NSString* name)
 {
 	path::make_dir(path::parent(_remoteIndexPath.fileSystemRepresentation));
 
+	// The bundles are loaded lazily: load them from the index as it is before the download replaces it, else the new index's recommendations count as old ones and none are installed.
+	NSArray<Bundle*>* oldBundles = self.bundles;
+
 	[OakDownloadManager.sharedInstance downloadFileAtURL:_remoteIndexURL replacingFileAtURL:[NSURL fileURLWithPath:_remoteIndexPath] publicKeys:self.publicKeys completionHandler:^(BOOL wasUpdated, NSError* error){
 		path::set_attr(_remoteIndexPath.fileSystemRepresentation, "last-check", to_s(oak::date_t::now()));
 		if(!error)
@@ -126,7 +129,7 @@ static NSString* SafeBasename (NSString* name)
 			dispatch_async(dispatch_get_main_queue(), ^{
 				if(NSArray* newBundles = [self bundlesByLoadingIndex])
 				{
-					NSSet* oldRecommendations = [NSSet setWithArray:[self.bundles filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"isRecommended == YES"]]];
+					NSSet* oldRecommendations = [NSSet setWithArray:[oldBundles filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"isRecommended == YES"]]];
 					self.bundles = newBundles;
 					NSArray* bundlesToUpdate = [newBundles filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"(hasUpdate == YES AND isCompatible == YES) OR (isInstalled == NO AND (isMandatory == YES OR (isRecommended == YES AND isCompatible == YES AND NOT (SELF IN %@))))", oldRecommendations]];
 					[self installBundles:bundlesToUpdate completionHandler:^(NSArray<Bundle*>* updatedBundles){
