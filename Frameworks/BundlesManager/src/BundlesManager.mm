@@ -237,7 +237,8 @@ static NSString* SafeBasename (NSString* name)
 	dispatch_group_t group = dispatch_group_create();
 	NSArray* bundles = bundlesToInstall.allObjects;
 	NSProgress* progress = [NSProgress discreteProgressWithTotalUnitCount:bundles.count];
-	__block std::vector<std::string> res(bundles.count);
+	// NULL_STR for a bundle that failed: an empty path would be the install directory itself.
+	__block std::vector<std::string> res(bundles.count, NULL_STR);
 	for(NSUInteger i = 0; i < bundles.count; ++i)
 	{
 		dispatch_group_enter(group);
@@ -666,6 +667,11 @@ namespace
 
 		for(NSDictionary* item in [[NSDictionary dictionaryWithContentsOfFile:localIndexPath] objectForKey:@"bundles"])
 		{
+			// A failed install was once recorded with an empty path, which is the install directory itself.
+			NSString* path = item[@"path"];
+			if(!path.length || [[installDir stringByAppendingPathComponent:path].stringByStandardizingPath isEqualToString:installDir.stringByStandardizingPath])
+				continue;
+
 			NSUUID* identifier = [[NSUUID alloc] initWithUUIDString:item[@"uuid"]];
 			Bundle* bundle = res[identifier] ?: [[Bundle alloc] initWithIdentifier:identifier];
 
