@@ -2064,33 +2064,9 @@ OakUserDefaultsObserver>
 	{
 		res = [[FileItemTableCellView alloc] init];
 		res.identifier  = tableColumn.identifier;
-		res.openButton.target  = self;
-		res.openButton.action  = @selector(takeItemToOpenFrom:);
-		res.closeButton.target = self;
-		res.closeButton.action = @selector(takeItemToCloseFrom:);
 		res.textField.delegate = self;
 	}
 	return res;
-}
-
-- (void)takeItemToOpenFrom:(id)sender
-{
-	NSInteger row = [self.outlineView rowForView:sender];
-	if(row != -1)
-	{
-		FileItem* item = [self.outlineView itemAtRow:row];
-		[self openItems:@[ item ] animate:YES];
-	}
-}
-
-- (void)takeItemToCloseFrom:(id)sender
-{
-	NSInteger row = [self.outlineView rowForView:sender];
-	if(row != -1)
-	{
-		FileItem* item = [self.outlineView itemAtRow:row];
-		[self.delegate fileBrowser:self closeURL:item.URL];
-	}
 }
 
 - (BOOL)control:(NSTextField*)textField textShouldEndEditing:(NSText*)fieldEditor
@@ -2175,8 +2151,8 @@ OakUserDefaultsObserver>
 		FileItemTableCellView* view = [self.outlineView viewAtColumn:0 row:row makeIfNecessary:YES];
 		if([view isKindOfClass:[FileItemTableCellView class]])
 		{
-			NSButton* imageButton = view.openButton;
-			NSRect imageRect = NSIntersectionRect([imageButton convertRect:imageButton.bounds toView:nil], [self.outlineView convertRect:self.outlineView.visibleRect toView:nil]);
+			NSImageView* imageView = view.imageView;
+			NSRect imageRect = NSIntersectionRect([imageView convertRect:imageView.bounds toView:nil], [self.outlineView convertRect:self.outlineView.visibleRect toView:nil]);
 			return NSIsEmptyRect(imageRect) ? NSZeroRect : [view.window convertRectToScreen:imageRect];
 		}
 	}
