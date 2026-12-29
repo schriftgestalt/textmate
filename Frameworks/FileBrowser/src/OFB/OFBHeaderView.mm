@@ -22,10 +22,9 @@ static NSPopUpButton* OakCreateFolderPopUpButton ()
 	return res;
 }
 
-@interface OFBHeaderView ()
-@property (nonatomic) NSView* bottomDivider;
-@end
-
+// The folder pop-up and the history buttons in a row: a stack view on both
+// platforms, which the GNUstep theme shows as a GtkBox. The divider below it
+// belongs to the file browser view.
 @implementation OFBHeaderView
 - (id)initWithFrame:(NSRect)aRect
 {
@@ -41,19 +40,19 @@ static NSPopUpButton* OakCreateFolderPopUpButton ()
 		self.goBackButton.image.accessibilityDescription    = self.goBackButton.toolTip;
 		self.goForwardButton.image.accessibilityDescription = self.goForwardButton.toolTip;
 
-		_bottomDivider = OakCreateNSBoxSeparator();
+		NSView* divider = OakCreateNSBoxSeparator();
+		for(NSView* view in @[ self.folderPopUpButton, divider, self.goBackButton, self.goForwardButton ])
+			[self addArrangedSubview:view];
 
-		NSDictionary* views = @{
-			@"folder":        self.folderPopUpButton,
-			@"divider":       OakCreateNSBoxSeparator(),
-			@"back":          self.goBackButton,
-			@"forward":       self.goForwardButton,
-			@"bottomDivider": _bottomDivider,
-		};
+		self.orientation  = NSUserInterfaceLayoutOrientationHorizontal;
+		self.alignment    = NSLayoutAttributeCenterY;
+		self.distribution = NSStackViewDistributionFill;
+		[self.folderPopUpButton.widthAnchor constraintGreaterThanOrEqualToConstant:75].active = YES;
 
-		OakAddAutoLayoutViewsToSuperview([views allValues], self);
-		OakSetupKeyViewLoop(@[ self, _folderPopUpButton, _goBackButton, _goForwardButton ]);
-		
+#if defined(GNUSTEP)
+		self.spacing    = 4;
+		self.edgeInsets = NSEdgeInsetsMake(2, 4, 2, 4);
+#else
 		CGFloat topPadding = 4;
 		CGFloat bottomPadding = 4;
 		if(@available(macOS 27, *)) {
@@ -65,10 +64,18 @@ static NSPopUpButton* OakCreateFolderPopUpButton ()
 			topPadding = 6;
 			bottomPadding = 5;
 		}
-		NSDictionary* metrics = @{ @"topPadding": @(topPadding), @"bottomPadding": @(bottomPadding) };
-		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|-(3)-[folder(>=75)]-(3)-[divider(==1)]-(2)-[back(==22)]-(2)-[forward(==back)]-(3)-|" options:NSLayoutFormatAlignAllCenterY metrics:nil views:views]];
-		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|[bottomDivider]|"                                                                     options:0 metrics:nil views:views]];
-		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|-(topPadding)-[divider(==15)]-(bottomPadding)-[bottomDivider(==1)]|" options:0 metrics:metrics views:views]];
+
+		self.spacing    = 2;
+		self.edgeInsets = NSEdgeInsetsMake(0, 3, 0, 3);
+		[self setCustomSpacing:3 afterView:self.folderPopUpButton];
+		[self.heightAnchor constraintEqualToConstant:topPadding + 15 + bottomPadding].active = YES;
+		[divider.widthAnchor constraintEqualToConstant:1].active = YES;
+		[divider.heightAnchor constraintEqualToConstant:15].active = YES;
+		[self.goBackButton.widthAnchor constraintEqualToConstant:22].active = YES;
+		[self.goForwardButton.widthAnchor constraintEqualToConstant:22].active = YES;
+#endif
+
+		OakSetupKeyViewLoop(@[ self, _folderPopUpButton, _goBackButton, _goForwardButton ]);
 	}
 	return self;
 }

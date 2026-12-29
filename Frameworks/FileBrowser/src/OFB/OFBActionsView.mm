@@ -37,30 +37,48 @@ static NSButton* OakCreateImageButton (NSImage* image)
 		self.favoritesButton.image.accessibilityDescription = self.favoritesButton.toolTip;
 		self.scmButton.image.accessibilityDescription       = self.scmButton.toolTip;
 
-		NSView* wrappedActionsPopUpButton = [NSView new];
-		OakAddAutoLayoutViewsToSuperview(@[ self.actionsPopUpButton ], wrappedActionsPopUpButton);
-		[wrappedActionsPopUpButton addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:[popup]|" options:0 metrics:nil views:@{ @"popup": self.actionsPopUpButton }]];
-		[wrappedActionsPopUpButton addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[popup]|" options:0 metrics:nil views:@{ @"popup": self.actionsPopUpButton }]];
+#if defined(GNUSTEP)
+		NSView* actions = self.actionsPopUpButton;
+#else
+		// The action pop-up keeps its width, with its arrow at the trailing edge.
+		NSView* actions = [NSView new];
+		OakAddAutoLayoutViewsToSuperview(@[ self.actionsPopUpButton ], actions);
+		[actions addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:[popup]|" options:0 metrics:nil views:@{ @"popup": self.actionsPopUpButton }]];
+		[actions addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[popup]|" options:0 metrics:nil views:@{ @"popup": self.actionsPopUpButton }]];
+#endif
 
-		NSView* topDivider = OakCreateNSBoxSeparator();
+		// The buttons in a row, the history buttons at the trailing end: a
+		// stack view on both platforms, which the GNUstep theme shows as a
+		// GtkBox. The divider above it belongs to the file browser view.
+		NSView* divider = OakCreateNSBoxSeparator();
+		NSView* spacer  = [NSView new];
+		[spacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+		[spacer setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+		for(NSView* view in @[ self.createButton, divider, actions, spacer, self.reloadButton, self.searchButton, self.favoritesButton, self.scmButton ])
+			[self addArrangedSubview:view];
 
-		NSDictionary* views = @{
-			@"topDivider": topDivider,
-			@"create":     self.createButton,
-			@"divider":    OakCreateNSBoxSeparator(),
-			@"actions":    wrappedActionsPopUpButton,
-			@"reload":     self.reloadButton,
-			@"search":     self.searchButton,
-			@"favorites":  self.favoritesButton,
-			@"scm":        self.scmButton,
-		};
+		self.orientation  = NSUserInterfaceLayoutOrientationHorizontal;
+		self.alignment    = NSLayoutAttributeCenterY;
+		self.distribution = NSStackViewDistributionFill;
 
-		OakAddAutoLayoutViewsToSuperview([views allValues], self);
+#if defined(GNUSTEP)
+		self.spacing    = 4;
+		self.edgeInsets = NSEdgeInsetsMake(2, 4, 2, 4);
+#else
+		self.spacing    = 4;
+		self.edgeInsets = NSEdgeInsetsMake(0, 8, 0, 12);
+		[self setCustomSpacing:8 afterView:self.createButton];
+		[self setCustomSpacing:8 afterView:divider];
+		[self setCustomSpacing:8 afterView:actions];
+		[self setCustomSpacing:0 afterView:spacer];
+		[self.heightAnchor constraintEqualToConstant:24].active = YES;
+		[divider.widthAnchor constraintEqualToConstant:1].active = YES;
+		[divider.heightAnchor constraintEqualToConstant:15].active = YES;
+		[actions.widthAnchor constraintEqualToConstant:31].active = YES;
+		[spacer.heightAnchor constraintEqualToConstant:1].active = YES;
+#endif
+
 		OakSetupKeyViewLoop(@[ self, _createButton, _actionsPopUpButton, _reloadButton, _searchButton, _favoritesButton, _scmButton ]);
-
-		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|-8-[create]-8-[divider(==1)]-8-[actions(==31)]-(>=8)-[reload]-4-[search]-4-[favorites]-4-[scm]-(12)-|" options:NSLayoutFormatAlignAllCenterY metrics:nil views:views]];
-		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|[topDivider]|"                                                                                         options:0 metrics:nil views:views]];
-		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[topDivider(==1)]-4-[divider(==15)]-5-|"                                                                     options:0 metrics:nil views:views]];
 	}
 	return self;
 }
