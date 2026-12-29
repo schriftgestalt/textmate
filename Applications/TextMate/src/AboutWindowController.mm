@@ -74,6 +74,7 @@ static NSData* Digest (NSString* someString)
 		[win setDelegate:self];
 		[win setAutorecalculatesKeyViewLoop:YES];
 		[win setHidesOnDeactivate:NO];
+		[win setTitle:@"About TextMate"]; // Hidden here, but listed by window switchers and the Window menu.
 		[win setTitleVisibility:NSWindowTitleHidden];
 
 		WKWebViewConfiguration* webConfig = [[WKWebViewConfiguration alloc] init];
@@ -89,8 +90,8 @@ static NSData* Digest (NSString* someString)
 			if(NSMutableString* jsBridge = [NSMutableString stringWithContentsOfURL:url encoding:NSUTF8StringEncoding error:&error])
 			{
 				NSDictionary* variables = @{
-					@"version":   [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"],
-					@"copyright": [NSBundle.mainBundle objectForInfoDictionaryKey:@"NSHumanReadableCopyright"],
+					@"version":   [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: [NSNull null],
+					@"copyright": [NSBundle.mainBundle objectForInfoDictionaryKey:@"NSHumanReadableCopyright"] ?: [NSNull null],
 					// @"licensees": LicenseManager.sharedInstance.owner ?: [NSNull null],
 				};
 
