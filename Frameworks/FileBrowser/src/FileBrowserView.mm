@@ -49,17 +49,19 @@
 		_scrollView.autohidesScrollers    = YES;
 
 		NSDictionary* views = @{
-			@"header":  _headerView,
-			@"files":   _scrollView,
-			@"actions": _actionsView,
+			@"header":         _headerView,
+			@"headerDivider":  OakCreateNSBoxSeparator(),
+			@"files":          _scrollView,
+			@"actionsDivider": OakCreateNSBoxSeparator(),
+			@"actions":        _actionsView,
 		};
 
 		OakAddAutoLayoutViewsToSuperview(views.allValues, self);
 
 		OakSetupKeyViewLoop(@[ self, _headerView, _outlineView, _actionsView ]);
 
-		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|[files(==header,==actions)]|" options:0 metrics:nil views:views]];
-		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:[header][files][actions]|"      options:NSLayoutFormatAlignAllLeading metrics:nil views:views]];
+		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|[files(==header,==headerDivider,==actionsDivider,==actions)]|" options:0 metrics:nil views:views]];
+		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:[header][headerDivider(==1)][files][actionsDivider(==1)][actions]|" options:NSLayoutFormatAlignAllLeading metrics:nil views:views]];
 		[_headerView.topAnchor constraintEqualToAnchor:self.safeAreaLayoutGuide.topAnchor].active = YES;
 
 		_outlineView.backgroundColor = NSColor.clearColor;

@@ -1,6 +1,6 @@
 #import <Cocoa/Cocoa.h>
 
-@interface OFBActionsView : NSView
+@interface OFBActionsView : NSStackView
 @property (nonatomic) NSButton* createButton;
 @property (nonatomic) NSPopUpButton* actionsPopUpButton;
 @property (nonatomic) NSButton* reloadButton;
