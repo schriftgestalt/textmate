@@ -11,6 +11,8 @@
 static NSString* kUserDefaultsTabItemMinWidthKey = @"tabItemMinWidth";
 static NSString* kUserDefaultsTabItemMaxWidthKey = @"tabItemMaxWidth";
 
+#if !defined(GNUSTEP) // GNUstep shows GSTabBar, which native themes show as the platform’s tab bar: see the end of the file
+
 @interface OakTabBarStyle : NSObject
 @property (nonatomic, readonly) BOOL usesModernLayout;
 @property (nonatomic, readonly) CGFloat preferredHeight;
@@ -1553,3 +1555,184 @@ static void* kOakTabViewSelectedContext  = &kOakTabViewSelectedContext;
 		[self updateToLayout:[self makeLayout]];
 }
 @end
+
+#else
+
+#import <GNUstepGUI/GSTabBar.h>
+
+// TextMate’s tab bar as a GSTabBar. The theme draws it, or shows the
+// platform’s own tab bar in its place, as GTK4Adwaita shows an AdwTabBar.
+// The data source and delegate work as they do with the macOS bar.
+@interface OakTabBarView () <GSTabBarDelegate>
+{
+	GSTabBar* _bar;
+	NSInteger _tag;
+	BOOL _reloading;
+}
+@end
+
+@implementation OakTabBarView
++ (CGFloat)preferredHeight
+{
+	return GSTabBar.defaultHeight;
+}
+
+- (instancetype)initWithFrame:(NSRect)aRect
+{
+	static dispatch_once_t onceToken;
+	dispatch_once(&onceToken, ^{
+		[NSUserDefaults.standardUserDefaults registerDefaults:@{
+			kUserDefaultsTabItemMinWidthKey: @(120),
+			kUserDefaultsTabItemMaxWidthKey: @(250),
+		}];
+	});
+
+	if(self = [super initWithFrame:aRect])
+	{
+		self.accessibilityRole  = NSAccessibilityTabGroupRole;
+		self.accessibilityLabel = @"Open files";
+
+		_bar = [[GSTabBar alloc] initWithFrame:self.bounds];
+		_bar.autoresizingMask = NSViewWidthSizable|NSViewHeightSizable;
+		_bar.minimumTabWidth  = [NSUserDefaults.standardUserDefaults integerForKey:kUserDefaultsTabItemMinWidthKey];
+		_bar.maximumTabWidth  = [NSUserDefaults.standardUserDefaults integerForKey:kUserDefaultsTabItemMaxWidthKey];
+		_bar.showsAddButton   = YES;
+		_bar.delegate         = self;
+		[self addSubview:_bar];
+	}
+	return self;
+}
+
+- (NSSize)intrinsicContentSize
+{
+	return NSMakeSize(NSViewNoIntrinsicMetric, self.class.preferredHeight);
+}
+
+- (NSInteger)tag
+{
+	return _tag;
+}
+
+// The bar scrolls the tabs that do not fit: this many fit without scrolling.
+- (NSInteger)countOfVisibleTabs
+{
+	CGFloat const width = NSWidth(_bar.bounds) - NSWidth(_bar.addButtonRect);
+	return std::min<NSUInteger>(std::max<CGFloat>(0, floor(width / _bar.minimumTabWidth)), _bar.numberOfItems);
+}
+
+- (NSUInteger)selectedTabIndex
+{
+	NSInteger index = _bar.indexOfSelectedItem;
+	return index < 0 ? NSNotFound : index;
+}
+
+- (void)setSelectedTabIndex:(NSUInteger)index
+{
+	if(index < _bar.numberOfItems)
+		[_bar selectItemAtIndex:index];
+}
+
+- (void)reloadData
+{
+	NSUInteger const count = [_dataSource numberOfRowsInTabBarView:self];
+	id const selected = _bar.selectedItem.identifier;
+
+	_reloading = YES;
+	for(NSUInteger i = 0; i < count; ++i)
+	{
+		NSString* identifier = [_dataSource tabBarView:self UUIDForIndex:i].UUIDString;
+		NSUInteger index = [_bar indexOfItemWithIdentifier:identifier];
+		GSTabBarItem* item;
+		if(index == NSNotFound)
+		{
+			item = [GSTabBarItem itemWithTitle:@""];
+			item.identifier = identifier;
+			[_bar insertItem:item atIndex:i];
+		}
+		else
+		{
+			item = [_bar itemAtIndex:index];
+			if(index != i)
+				[_bar moveItemAtIndex:index toIndex:i];
+		}
+
+		NSString* title = [_dataSource tabBarView:self titleForIndex:i] ?: @"";
+		NSString* path  = [_dataSource tabBarView:self pathForIndex:i].stringByAbbreviatingWithTildeInPath;
+		BOOL edited     = [_dataSource tabBarView:self isEditedAtIndex:i];
+		if(![item.title isEqualToString:title])
+			item.title = title;
+		if(item.toolTip != path && ![item.toolTip isEqualToString:path])
+			item.toolTip = path;
+		if(item.isEdited != edited)
+			item.edited = edited;
+	}
+	while(_bar.numberOfItems > count)
+		[_bar removeItemAtIndex:count];
+
+	NSUInteger index = selected ? [_bar indexOfItemWithIdentifier:selected] : NSNotFound;
+	if(index != NSNotFound && index != _bar.indexOfSelectedItem)
+		[_bar selectItemAtIndex:index];
+	_reloading = NO;
+}
+
+- (void)performClose:(id)sender
+{
+	NSInteger index = _bar.indexOfSelectedItem;
+	if(index < 0)
+		return;
+	_tag = index; // performCloseTab: asks for [sender tag]
+	if([_delegate respondsToSelector:@selector(performCloseTab:)])
+		[_delegate performCloseTab:self];
+}
+
+// ===================
+// = GSTabBarDelegate =
+// ===================
+
+- (void)tabBar:(GSTabBar*)tabBar didSelectItem:(GSTabBarItem*)item
+{
+	NSUInteger index = [tabBar indexOfItem:item];
+	if(!_reloading && index != NSNotFound && [_delegate respondsToSelector:@selector(tabBarView:shouldSelectIndex:)])
+		[_delegate tabBarView:self shouldSelectIndex:index];
+}
+
+// TextMate closes the document’s tab, asking to save it first, and reloads.
+- (BOOL)tabBar:(GSTabBar*)tabBar shouldCloseItem:(GSTabBarItem*)item
+{
+	_tag = [tabBar indexOfItem:item]; // performCloseTab: asks for [sender tag]
+	if(_tag == NSNotFound)
+		return NO;
+
+	if(OakIsAlternateKeyOrMouseEvent() && [_delegate respondsToSelector:@selector(performCloseOtherTabsXYZ:)])
+		[_delegate performCloseOtherTabsXYZ:self];
+	else if([_delegate respondsToSelector:@selector(performCloseTab:)])
+		[_delegate performCloseTab:self];
+	return NO;
+}
+
+- (void)tabBar:(GSTabBar*)tabBar didMoveItem:(GSTabBarItem*)item fromIndex:(NSUInteger)from toIndex:(NSUInteger)to
+{
+	if(_reloading || from == to || ![_delegate respondsToSelector:@selector(performDropOfTabItem:fromTabBar:index:toTabBar:index:operation:)])
+		return;
+	// TextMate inserts the document before the tab at the index and then
+	// closes its old tab: past its old place, that is one tab further.
+	NSUInteger const insertion = to > from ? to + 1 : to;
+	[_delegate performDropOfTabItem:[[NSUUID alloc] initWithUUIDString:item.identifier] fromTabBar:self index:from toTabBar:self index:insertion operation:NSDragOperationMove];
+}
+
+- (void)tabBarDidClickAddButton:(GSTabBar*)tabBar
+{
+	if([_delegate respondsToSelector:@selector(tabBarViewDidDoubleClick:)])
+		[_delegate tabBarViewDidDoubleClick:self];
+}
+
+- (NSMenu*)tabBar:(GSTabBar*)tabBar menuForItem:(GSTabBarItem*)item
+{
+	_tag = [tabBar indexOfItem:item];
+	if(_tag != NSNotFound && [_delegate respondsToSelector:@selector(menuForTabBarView:)])
+		return [_delegate menuForTabBarView:self];
+	return nil;
+}
+@end
+
+#endif
