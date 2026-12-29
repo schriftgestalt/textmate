@@ -4665,6 +4665,7 @@
 				56A4D5BE2B5958BF0049910C /* Sources */,
 				56A4D5BF2B5958BF0049910C /* Frameworks */,
 				56A4D5C02B5958BF0049910C /* Resources */,
+				5656C9052DF0AB0000DCE20D /* Generate About Pages */,
 				5656C9032DF0AAAA00DCE20D /* Copy Bundles */,
 				C9FAFD4D5367EFC8F8364268 /* Copy mate to MacOS */,
 				5656C9042DF0BEEF00DCE20D /* Sign CocoaDialog */,
@@ -5206,6 +5207,21 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		5656C9052DF0AB0000DCE20D /* Generate About Pages */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Generate About Pages";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "set -euo pipefail\n\n# The About window shows HTML pages made from the Markdown in about/.\npages=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/About\"\nmkdir -p \"$pages/css\" \"$pages/js\"\nfor page in \"${SRCROOT}\"/about/*.md; do\n\tpython3 \"${SRCROOT}/../../bin/gen_html.py\" -h \"${SRCROOT}/templates/header.html\" -f \"${SRCROOT}/templates/footer.html\" \"$page\" > \"$pages/$(basename \"$page\" .md).html\"\ndone\ncp \"${SRCROOT}\"/about/*.html \"$pages/\"\ncp \"${SRCROOT}\"/about/css/* \"$pages/css/\"\ncp \"${SRCROOT}\"/about/js/* \"$pages/js/\"\n";
+		};
 		5656C9042DF0BEEF00DCE20D /* Sign CocoaDialog */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
