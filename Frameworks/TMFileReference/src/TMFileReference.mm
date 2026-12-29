@@ -216,7 +216,10 @@ static NSImage* ImageNamed (NSString* imageName)
 
 				if(!image)
 				{
-					if(![url getResourceValue:&image forKey:NSURLEffectiveIconKey error:&error])
+#if defined(GNUSTEP) // NSURL has no NSURLEffectiveIconKey: NSWorkspace knows the file’s icon
+					image = [NSWorkspace.sharedWorkspace iconForFile:url.path];
+#endif
+					if(!image && ![url getResourceValue:&image forKey:NSURLEffectiveIconKey error:&error])
 					{
 						os_log_error(OS_LOG_DEFAULT, "No NSURLEffectiveIconKey for %{public}@: %{public}@", url, error);
 						return NO;
