@@ -174,10 +174,14 @@ static NSButton* OakCreateImageToggleButton (NSImage* image, NSString* accessibi
 #if GNUSTEP
 		stack.spacing    = 4;
 		stack.edgeInsets = NSEdgeInsetsMake(2, 4, 2, 4);
-		// Without constraints or an autoresizing mask, the theme lets the
-		// only subview fill the bar.
-		stack.translatesAutoresizingMaskIntoConstraints = NO;
-		[self addSubview:stack];
+		// The divider above the bar, as the file browser's above its buttons;
+		// the bar keeps GTK's natural height.
+		NSView* topDivider = OakCreateNSBoxSeparator();
+		OakAddAutoLayoutViewsToSuperview(@[ stack, topDivider ], self);
+		NSDictionary* views = NSDictionaryOfVariableBindings(stack, topDivider);
+		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|[stack]|" options:0 metrics:nil views:views]];
+		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|[topDivider]|" options:0 metrics:nil views:views]];
+		[self addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[topDivider(==1)][stack]|" options:0 metrics:nil views:views]];
 #else
 		stack.spacing    = 2;
 		stack.edgeInsets = NSEdgeInsetsMake(0, 3, 0, 7);
