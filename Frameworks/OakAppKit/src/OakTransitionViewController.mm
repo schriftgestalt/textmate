@@ -38,8 +38,14 @@
 
 	if(newView)
 	{
+#if defined(GNUSTEP)
+		// A view the window was stretched around keeps that size: start from
+		// the size it needs. The window's native layout grows it if needed.
+		newView.frame = { .size = newView.fittingSize };
+#else
 		if(NSEqualSizes(NSZeroSize, newView.frame.size))
 			newView.frame = { .size = newView.fittingSize };
+#endif
 
 		newView.translatesAutoresizingMaskIntoConstraints = NO;
 		newView.wantsLayer = YES;
@@ -69,7 +75,14 @@
 			lastOldView.nextKeyView = nil;
 	}
 
+#if defined(GNUSTEP)
+	// The window's native header can be taller than AppKit allows for, so
+	// the container is not the old view's size: change the window by the
+	// difference between the views.
+	NSSize oldSize  = _subview ? _subview.frame.size : self.view.frame.size;
+#else
 	NSSize oldSize  = self.view.frame.size;
+#endif
 	NSSize newSize  = newView ? newView.frame.size : NSMakeSize(oldSize.width, 0);
 	NSRect newFrame = NSOffsetRect(NSInsetRect(window.frame, (oldSize.width - newSize.width) / 2, (oldSize.height - newSize.height) / 2), (newSize.width - oldSize.width) / 2, (oldSize.height - newSize.height) / 2);
 
@@ -83,6 +96,40 @@
 	else if(NSMaxY(newFrame) > NSMaxY(screenFrame))
 		newFrame.origin.y -= NSMaxY(newFrame) - NSMaxY(screenFrame);
 	newFrame = NSIntersectionRect(newFrame, screenFrame);
+
+#if defined(GNUSTEP)
+	// GTK lays out the old and the new view together during a cross-fade,
+	// which it does not show, and the window could not shrink below the old
+	// one: replace the view at once.
+	for(NSView* view in _hostedSubviews)
+	{
+		if(view != newView)
+			[view removeFromSuperview];
+	}
+	[_hostedSubviews removeAllObjects];
+	if(_viewFrameConstraints)
+		[NSLayoutConstraint deactivateConstraints:_viewFrameConstraints];
+
+	_subview = newView;
+	if(newView)
+	{
+		newView.alphaValue = 1;
+		[_hostedSubviews addObject:newView];
+		_viewFrameConstraints = @[
+			[newView.leadingAnchor  constraintEqualToAnchor:self.view.leadingAnchor ],
+			[newView.bottomAnchor   constraintEqualToAnchor:self.view.bottomAnchor  ],
+			[newView.topAnchor      constraintEqualToAnchor:self.view.topAnchor     ],
+			[newView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
+		];
+	}
+	else
+	{
+		_viewFrameConstraints = @[ [self.view.heightAnchor constraintEqualToConstant:0] ];
+	}
+	[NSLayoutConstraint activateConstraints:_viewFrameConstraints];
+	[window setFrame:newFrame display:YES];
+	return;
+#endif
 
 	NSMutableArray* viewFrameConstraints = [NSMutableArray array];
 	for(NSView* view in _hostedSubviews)
