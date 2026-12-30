@@ -298,11 +298,15 @@ static NSArray* const kObservedKeyPaths = @[ @"arrayController.arrangedObjects.p
 		[self.window.contentView layoutSubtreeIfNeeded];
 		self.window.initialFirstResponder = self.textView;
 
-		// Answer actions before the window does: the window would answer
-		// performClose: (⌘W) by closing itself, where this closes the
-		// selected tab. Its delegate is asked only after the window.
+#if defined(GNUSTEP)
+		// Answer actions before the window does: GNUstep's window would answer
+		// performClose: (⌘W) by closing itself, where this closes the selected
+		// tab. Its delegate is asked only after the window. On macOS ⌘W already
+		// reaches this controller, which is also the window's next responder
+		// there: put before the window too, the chain would loop.
 		self.nextResponder = self.window.contentView.nextResponder;
 		self.window.contentView.nextResponder = self;
+#endif
 
 		_arrayController = [[NSArrayController alloc] init];
 		[_arrayController bind:NSContentBinding toObject:self withKeyPath:@"documents" options:nil];
