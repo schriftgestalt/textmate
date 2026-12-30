@@ -122,6 +122,7 @@ NSMutableAttributedString* CreateAttributedStringWithMarkedUpRanges (std::string
 	NSScrollView*       _scrollView;
 	NSTableView*        _tableView;
 	NSVisualEffectView* _footerView;
+	NSLayoutConstraint* _scrollViewBottomConstraint;
 	NSTextField*        _statusTextField;
 	NSTextField*        _itemCountTextField;
 }
@@ -174,10 +175,19 @@ static void* kFirstResponderObserverContext = &kFirstResponderObserverContext;
 
 - (void)updateScrollViewInsets
 {
+#if defined(GNUSTEP) // GTK has no translucent footer for the list to scroll under: the list ends at the footer.
+	NSScrollView* scrollView = self.scrollView;
+	if(!_scrollViewBottomConstraint)
+		return;
+	_scrollViewBottomConstraint.active = NO;
+	_scrollViewBottomConstraint = nil;
+	[scrollView.bottomAnchor constraintEqualToAnchor:self.footerView.topAnchor].active = YES;
+#else
 	NSEdgeInsets insets = self.scrollView.contentInsets;
 	insets.bottom += self.footerView.fittingSize.height;
 	self.scrollView.automaticallyAdjustsContentInsets = NO;
 	self.scrollView.contentInsets = insets;
+#endif
 }
 
 - (NSSearchField*)searchField
@@ -233,7 +243,9 @@ static void* kFirstResponderObserverContext = &kFirstResponderObserverContext;
 		[contentView addSubview:_scrollView positioned:NSWindowBelow relativeTo:nil];
 
 		NSDictionary* views = @{ @"scrollView": _scrollView };
-		[contentView addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[scrollView]|" options:0 metrics:nil views:views]];
+		[contentView addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"V:|[scrollView]" options:0 metrics:nil views:views]];
+		_scrollViewBottomConstraint = [_scrollView.bottomAnchor constraintEqualToAnchor:contentView.bottomAnchor];
+		_scrollViewBottomConstraint.active = YES;
 		[contentView addConstraints:[NSLayoutConstraint constraintsWithVisualFormat:@"H:|[scrollView]|" options:0 metrics:nil views:views]];
 	}
 	return _scrollView;
@@ -469,23 +481,29 @@ static void* kFirstResponderObserverContext = &kFirstResponderObserverContext;
 	return _items.count;
 }
 
+#if !defined(GNUSTEP) // A native list shows its selection as the platform does, with the focus in the search field too.
 - (NSTableRowView*)tableView:(NSTableView*)tableView rowViewForRow:(NSInteger)row
 {
 	return [OakInactiveTableRowView new];
 }
+#endif
 
 - (void)setDrawTableViewAsHighlighted:(BOOL)flag
 {
 	_drawTableViewAsHighlighted = flag;
+#if !defined(GNUSTEP)
 	[_tableView enumerateAvailableRowViewsUsingBlock:^(NSTableRowView* rowView, NSInteger row){
 		[(OakInactiveTableRowView*)rowView setDrawAsHighlighted:flag];
 	}];
+#endif
 }
 
+#if !defined(GNUSTEP)
 - (void)tableView:(NSTableView*)tableView didAddRowView:(NSTableRowView*)rowView forRow:(NSInteger)row
 {
 	[(OakInactiveTableRowView*)rowView setDrawAsHighlighted:_drawTableViewAsHighlighted];
 }
+#endif
 
 - (NSView*)tableView:(NSTableView*)aTableView viewForTableColumn:(NSTableColumn*)aTableColumn row:(NSInteger)row
 {
