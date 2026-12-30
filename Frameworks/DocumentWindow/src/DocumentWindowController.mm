@@ -298,6 +298,12 @@ static NSArray* const kObservedKeyPaths = @[ @"arrayController.arrangedObjects.p
 		[self.window.contentView layoutSubtreeIfNeeded];
 		self.window.initialFirstResponder = self.textView;
 
+		// Answer actions before the window does: the window would answer
+		// performClose: (⌘W) by closing itself, where this closes the
+		// selected tab. Its delegate is asked only after the window.
+		self.nextResponder = self.window.contentView.nextResponder;
+		self.window.contentView.nextResponder = self;
+
 		_arrayController = [[NSArrayController alloc] init];
 		[_arrayController bind:NSContentBinding toObject:self withKeyPath:@"documents" options:nil];
 
