@@ -404,11 +404,12 @@ static void* kFirstResponderObserverContext = &kFirstResponderObserverContext;
 			[rowIndexes addIndex:row];
 	}
 
-	if([rowIndexes count] == 0)
+	// An empty list, as while a search starts, has no first row to select.
+	if([rowIndexes count] == 0 && [_items count] != 0)
 		[rowIndexes addIndex:0];
 
 	[_tableView selectRowIndexes:rowIndexes byExtendingSelection:NO];
-	if([NSUserDefaults.standardUserDefaults boolForKey:@"disableFilterListAutoScroll"] == NO)
+	if([rowIndexes count] != 0 && [NSUserDefaults.standardUserDefaults boolForKey:@"disableFilterListAutoScroll"] == NO)
 		[_tableView scrollRowToVisible:[rowIndexes firstIndex]];
 
 	[self updateStatusText:self];
