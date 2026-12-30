@@ -732,7 +732,11 @@ static pid_t run_command (dispatch_group_t rootGroup, std::string const& cmd, in
 			perror("HTMLOutput: read");
 
 		[fileHandle closeFile];
-		[self.client URLProtocolDidFinishLoading:self];
+		// The client is messaged on its thread, as the data is: GNUstep's
+		// connection calls its delegate, the web view, right away.
+		dispatch_async(dispatch_get_main_queue(), ^{
+			[self.client URLProtocolDidFinishLoading:self];
+		});
 	});
 }
 
