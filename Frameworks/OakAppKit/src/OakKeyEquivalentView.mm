@@ -36,6 +36,16 @@ static NSString* const kRecordingPlaceholderString = @"…";
 	return 5;
 }
 
+// The field is never shorter than its text: a container that is sized to fit
+// its content, as the bundle editor’s properties, would squeeze it at
+// AppKit’s default priority where the layout doesn’t follow it (GNUstep).
+- (NSLayoutPriority)contentCompressionResistancePriorityForOrientation:(NSLayoutConstraintOrientation)orientation
+{
+	if(orientation == NSLayoutConstraintOrientationVertical)
+		return NSLayoutPriorityRequired;
+	return [super contentCompressionResistancePriorityForOrientation:orientation];
+}
+
 - (void)setEventString:(NSString*)aString
 {
 	if(_eventString == aString || [_eventString isEqualToString:aString])
