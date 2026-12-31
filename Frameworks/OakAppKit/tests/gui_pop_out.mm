@@ -17,8 +17,8 @@
 
 - (void)mouseDown:(NSEvent*)anEvent
 {
-	NSRect p = [[self window] convertRectToScreen:(NSRect){ [anEvent locationInWindow], NSMakeSize(48, 48) }];
-	OakShowPopOutAnimation(nil, p, [NSImage imageNamed:NSImageNameComputer]);
+	NSRect p = { [self convertPoint:[anEvent locationInWindow] fromView:nil], NSMakeSize(48, 48) };
+	OakShowPopOutAnimation(self, p, [NSImage imageNamed:NSImageNameComputer]);
 }
 @end
 
