@@ -11,6 +11,8 @@ extern NSNotificationName const CompareMateIgnoredFileNamesDidChangeNotification
 - (IBAction)saveDocumentAs:(id)sender;
 - (IBAction)performComparisonFindAction:(id)sender;
 - (IBAction)useSelectionForReplace:(id)sender;
+- (BOOL)hasUnsavedChanges;
+- (void)reviewUnsavedChangesWithCompletionHandler:(void(^)(BOOL shouldClose))completionHandler;
 @end
 
 @interface FolderWindowController : NSWindowController <NSWindowRestoration>

@@ -52,6 +52,7 @@
 		{ @"File",
 			.submenu = {
 				{ @"New Comparison…", @selector(newComparison:),         @"n", .target = self },
+				{ @"New Empty Comparison", @selector(newEmptyComparison:), @"N", .target = self },
 				{ @"Open…",           @selector(openDocument:),          @"o"   },
 				{ @"Open Recent",
 					.systemMenu = MBMenuTypeOpenRecent, .submenu = {
@@ -324,6 +325,13 @@
 	[self.comparisonChooserController showWindow:sender];
 }
 
+- (IBAction)newEmptyComparison:(id)sender
+{
+	WindowController* windowController = [[WindowController alloc] init];
+	[windowController.window center];
+	[windowController showWindow:self];
+}
+
 - (NSWindowController*)activeComparisonWindowController
 {
 	NSWindowController* windowController = NSApp.keyWindow.windowController;
@@ -425,6 +433,38 @@
 	if(action == @selector(nextChange:) || action == @selector(previousChange:))
 		return controller != nil;
 	return YES;
+}
+
+- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication*)app
+{
+	NSMutableArray<WindowController*>* controllers = [NSMutableArray array];
+	for(NSWindow* window in app.windows)
+	{
+		if([window.windowController isKindOfClass:WindowController.class] && [(WindowController*)window.windowController hasUnsavedChanges])
+			[controllers addObject:(WindowController*)window.windowController];
+	}
+
+	if(controllers.count == 0)
+		return NSTerminateNow;
+
+	[self reviewUnsavedChangesInControllers:controllers atIndex:0];
+	return NSTerminateLater;
+}
+
+// Ask one window at a time, the first Cancel keeps the application running.
+- (void)reviewUnsavedChangesInControllers:(NSArray<WindowController*>*)controllers atIndex:(NSUInteger)index
+{
+	if(index == controllers.count)
+		return [NSApp replyToApplicationShouldTerminate:YES];
+
+	WindowController* controller = controllers[index];
+	[NSApp activate];
+	[controller.window makeKeyAndOrderFront:self];
+	[controller reviewUnsavedChangesWithCompletionHandler:^(BOOL shouldClose) {
+		if(shouldClose)
+				[self reviewUnsavedChangesInControllers:controllers atIndex:index + 1];
+		else	[NSApp replyToApplicationShouldTerminate:NO];
+	}];
 }
 
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication*)app

@@ -1465,6 +1465,18 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 		[self.splitViewController.splitView setPosition:NSWidth(self.splitViewController.splitView.bounds) / 2 ofDividerAtIndex:0];
 		[NSNotificationCenter.defaultCenter addObserver:self selector:@selector(splitViewDidResizeSubviews:) name:NSSplitViewDidResizeSubviewsNotification object:self.splitViewController.splitView];
 
+		// A side without a path starts out empty and has nothing to load.
+		if(!leftPath)
+		{
+			[NSNotificationCenter.defaultCenter addObserver:self selector:@selector(documentContentDidChange:) name:OakDocumentContentDidChangeNotification object:self.leftDocumentView.document];
+			self.leftDocumentLoaded = YES;
+		}
+		if(!rightPath)
+		{
+			[NSNotificationCenter.defaultCenter addObserver:self selector:@selector(documentContentDidChange:) name:OakDocumentContentDidChangeNotification object:self.rightDocumentView.document];
+			self.rightDocumentLoaded = YES;
+		}
+
 		// Loading may show a sheet (e.g. to ask for the encoding), and a window can only show one at a time, so load the files one after the other.
 		void (^loadRight)(void) = ^{
 			if(rightPath)
@@ -1628,6 +1640,18 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 {
 	[self updateTitlebarFileButton:self.leftTitlebarFileButton nameLabel:self.leftTitlebarFileName path:self.leftPath];
 	[self updateTitlebarFileButton:self.rightTitlebarFileButton nameLabel:self.rightTitlebarFileName path:self.rightPath];
+
+	// Without a file there is no icon, but the side should still be named.
+	if(!self.leftPath.length)
+	{
+		self.leftTitlebarFileName.stringValue = self.leftDocumentView.document.displayName;
+		self.leftTitlebarFileName.hidden = NO;
+	}
+	if(!self.rightPath.length)
+	{
+		self.rightTitlebarFileName.stringValue = self.rightDocumentView.document.displayName;
+		self.rightTitlebarFileName.hidden = NO;
+	}
 }
 
 - (IBAction)titlebarFileButtonClicked:(NSButton*)sender
@@ -2436,15 +2460,15 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 	_retainedSelf = nil;
 }
 
-- (BOOL)windowShouldClose:(NSWindow*)sender
+- (BOOL)hasUnsavedChanges
 {
-	if(self.closingWithoutSaving)
-		return YES;
+	return !self.closingWithoutSaving && self.editedDocuments.count != 0;
+}
 
+// Asks whether to save the edited documents. The handler gets NO if the user cancels or saving fails.
+- (void)reviewUnsavedChangesWithCompletionHandler:(void(^)(BOOL shouldClose))completionHandler
+{
 	NSArray<OakDocument*>* documents = self.editedDocuments;
-	if(documents.count == 0)
-		return YES;
-
 	NSAlert* alert = [[NSAlert alloc] init];
 	alert.alertStyle = NSAlertStyleWarning;
 	alert.messageText = documents.count == 1 ? [NSString stringWithFormat:@"Do you want to save the changes made to “%@”?", documents.firstObject.displayName] : @"Do you want to save the changes made to both files?";
@@ -2456,11 +2480,23 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 		if(returnCode == NSAlertFirstButtonReturn)
 		{
 			[self saveDocuments:documents atIndex:0 completionHandler:^(OakDocumentIOResult result) {
-				if(result == OakDocumentIOResultSuccess)
-					[self.window close];
+				completionHandler(result == OakDocumentIOResultSuccess);
 			}];
 		}
-		else if(returnCode == NSAlertThirdButtonReturn)
+		else
+		{
+			completionHandler(returnCode == NSAlertThirdButtonReturn);
+		}
+	}];
+}
+
+- (BOOL)windowShouldClose:(NSWindow*)sender
+{
+	if(!self.hasUnsavedChanges)
+		return YES;
+
+	[self reviewUnsavedChangesWithCompletionHandler:^(BOOL shouldClose) {
+		if(shouldClose)
 		{
 			self.closingWithoutSaving = YES;
 			[self.window close];
