@@ -20,6 +20,7 @@ static NSString* const FolderFilterRestorationKey = @"CompareMate.folderFilter";
 static NSString* const FolderIconLeadingConstraintIdentifier = @"CompareMate.folderIconLeading";
 static NSWindowFrameAutosaveName const FileComparisonFrameAutosaveName = @"CompareMate.FileComparisonWindowFrame";
 NSString* const CompareMateIgnoredFileNamesDefaultsKey = @"ignoredFileNames";
+NSString* const CompareMateIgnoreWhitespaceDefaultsKey = @"ignoreWhitespace";
 NSNotificationName const CompareMateIgnoredFileNamesDidChangeNotification = @"CompareMateIgnoredFileNamesDidChangeNotification";
 
 @interface DiffCharacterRange : NSObject
@@ -1232,16 +1233,36 @@ static NSArray<FolderComparisonNode*>* FilterFolderComparison (NSArray<FolderCom
 @implementation DiffCharacterToken
 @end
 
-static NSArray<DiffCharacterToken*>* CharacterTokensForLine (NSString* line)
+static NSString* StringWithoutWhitespace (NSString* string)
+{
+	return [[string componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsJoinedByString:@""];
+}
+
+static NSArray<NSString*>* LineComparisonKeys (NSArray<NSString*>* lines, BOOL ignoreWhitespace)
+{
+	if(!ignoreWhitespace)
+		return lines;
+
+	NSMutableArray<NSString*>* keys = [NSMutableArray arrayWithCapacity:lines.count];
+	for(NSString* line in lines)
+		[keys addObject:StringWithoutWhitespace(line)];
+	return keys;
+}
+
+static NSArray<DiffCharacterToken*>* CharacterTokensForLine (NSString* line, BOOL ignoreWhitespace)
 {
 	NSMutableArray<DiffCharacterToken*>* tokens = [NSMutableArray array];
 	__block NSUInteger byteOffset = 0;
 	[line enumerateSubstringsInRange:NSMakeRange(0, line.length) options:NSStringEnumerationByComposedCharacterSequences usingBlock:^(NSString* substring, NSRange substringRange, NSRange enclosingRange, BOOL* stop) {
 		NSUInteger const byteLength = [substring lengthOfBytesUsingEncoding:NSUTF8StringEncoding];
-		DiffCharacterToken* token = [[DiffCharacterToken alloc] init];
-		token.string = substring;
-		token.byteRange = NSMakeRange(byteOffset, byteLength);
-		[tokens addObject:token];
+		// Ignored characters get no token but still count towards the byte columns.
+		if(!ignoreWhitespace || StringWithoutWhitespace(substring).length)
+		{
+			DiffCharacterToken* token = [[DiffCharacterToken alloc] init];
+			token.string = substring;
+			token.byteRange = NSMakeRange(byteOffset, byteLength);
+			[tokens addObject:token];
+		}
 		byteOffset += byteLength;
 	}];
 	return tokens;
@@ -1275,10 +1296,10 @@ static void AppendCharacterMarker (NSArray<DiffCharacterToken*>* tokens, NSUInte
 	[markers addObject:marker];
 }
 
-static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine, NSUInteger leftLineNumber, NSUInteger rightLineNumber, NSMutableArray<DiffCharacterRange*>* leftRanges, NSMutableArray<DiffCharacterRange*>* rightRanges, NSMutableArray<DiffCharacterRange*>* leftMarkers, NSMutableArray<DiffCharacterRange*>* rightMarkers)
+static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine, NSUInteger leftLineNumber, NSUInteger rightLineNumber, BOOL ignoreWhitespace, NSMutableArray<DiffCharacterRange*>* leftRanges, NSMutableArray<DiffCharacterRange*>* rightRanges, NSMutableArray<DiffCharacterRange*>* leftMarkers, NSMutableArray<DiffCharacterRange*>* rightMarkers)
 {
-	NSArray<DiffCharacterToken*>* leftTokens = CharacterTokensForLine(leftLine);
-	NSArray<DiffCharacterToken*>* rightTokens = CharacterTokensForLine(rightLine);
+	NSArray<DiffCharacterToken*>* leftTokens = CharacterTokensForLine(leftLine, ignoreWhitespace);
+	NSArray<DiffCharacterToken*>* rightTokens = CharacterTokensForLine(rightLine, ignoreWhitespace);
 	if(leftTokens.count + rightTokens.count > 8192)
 		return;
 
@@ -2248,13 +2269,14 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 {
 	NSString* leftContent = self.leftDocumentView.document.content ?: @"";
 	NSString* rightContent = self.rightDocumentView.document.content ?: @"";
+	BOOL const ignoreWhitespace = [NSUserDefaults.standardUserDefaults boolForKey:CompareMateIgnoreWhitespaceDefaultsKey];
 	NSUInteger const generation = ++self.diffGeneration;
 	__weak WindowController* weakSelf = self;
 
 	dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
 		NSArray<NSString*>* leftLines = [leftContent componentsSeparatedByString:@"\n"];
 		NSArray<NSString*>* rightLines = [rightContent componentsSeparatedByString:@"\n"];
-		NSOrderedCollectionDifference<NSString*>* difference = [rightLines differenceFromArray:leftLines];
+		NSOrderedCollectionDifference<NSString*>* difference = [LineComparisonKeys(rightLines, ignoreWhitespace) differenceFromArray:LineComparisonKeys(leftLines, ignoreWhitespace)];
 		NSMutableIndexSet* removedLines = [NSMutableIndexSet indexSet];
 		NSMutableIndexSet* insertedLines = [NSMutableIndexSet indexSet];
 		NSMutableIndexSet* leftMarkerPositions = [NSMutableIndexSet indexSet];
@@ -2312,7 +2334,7 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 			{
 				leftToRightLineMap[leftHunkStart + i] = @(rightHunkStart + i);
 				rightToLeftLineMap[rightHunkStart + i] = @(leftHunkStart + i);
-				AppendCharacterDifferences(leftLines[leftHunkStart + i], rightLines[rightHunkStart + i], leftHunkStart + i, rightHunkStart + i, leftCharacterRanges, rightCharacterRanges, leftCharacterMarkers, rightCharacterMarkers);
+				AppendCharacterDifferences(leftLines[leftHunkStart + i], rightLines[rightHunkStart + i], leftHunkStart + i, rightHunkStart + i, ignoreWhitespace, leftCharacterRanges, rightCharacterRanges, leftCharacterMarkers, rightCharacterMarkers);
 			}
 			for(NSUInteger i = pairedCount; i < removedCount; ++i)
 				leftToRightLineMap[leftHunkStart + i] = @(-((NSInteger)rightIndex) - 1);

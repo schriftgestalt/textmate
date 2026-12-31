@@ -132,6 +132,8 @@
 		},
 		{ @"Changes",
 			.submenu = {
+				{ @"Ignore Whitespace", @selector(toggleIgnoreWhitespace:), .target = self },
+				{ /* -------- */ },
 				MBMenuItem{ @"Open File Comparison", @selector(openSelectedFile:) }
 					.withModifierFlags(NSEventModifierFlagCommand)
 					.withKey(NSDownArrowFunctionKey)
@@ -338,6 +340,18 @@
 	return [windowController isKindOfClass:WindowController.class] || [windowController isKindOfClass:FolderWindowController.class] ? windowController : nil;
 }
 
+- (IBAction)toggleIgnoreWhitespace:(id)sender
+{
+	BOOL const ignoreWhitespace = [NSUserDefaults.standardUserDefaults boolForKey:CompareMateIgnoreWhitespaceDefaultsKey];
+	[NSUserDefaults.standardUserDefaults setBool:!ignoreWhitespace forKey:CompareMateIgnoreWhitespaceDefaultsKey];
+
+	for(NSWindow* window in NSApp.windows)
+	{
+		if([window.windowController isKindOfClass:WindowController.class])
+			[(WindowController*)window.windowController scheduleDiffUpdate];
+	}
+}
+
 - (IBAction)nextChange:(id)sender
 {
 	[(id)[self activeComparisonWindowController] nextChange:sender];
@@ -414,6 +428,11 @@
 	NSWindowController* controller = [self activeComparisonWindowController];
 	BOOL const isFolderComparison = [controller isKindOfClass:FolderWindowController.class];
 	SEL const action = menuItem.action;
+	if(action == @selector(toggleIgnoreWhitespace:))
+	{
+		menuItem.state = [NSUserDefaults.standardUserDefaults boolForKey:CompareMateIgnoreWhitespaceDefaultsKey] ? NSControlStateValueOn : NSControlStateValueOff;
+		return YES;
+	}
 	if(action == @selector(openSelectedFile:))
 		return isFolderComparison && [(FolderWindowController*)controller canOpenSelectedFile];
 	if(action == @selector(copyChangeToLeft:))

@@ -1,4 +1,5 @@
 extern NSString* const CompareMateIgnoredFileNamesDefaultsKey;
+extern NSString* const CompareMateIgnoreWhitespaceDefaultsKey;
 extern NSNotificationName const CompareMateIgnoredFileNamesDidChangeNotification;
 
 @interface WindowController : NSWindowController <NSWindowRestoration>
@@ -11,6 +12,7 @@ extern NSNotificationName const CompareMateIgnoredFileNamesDidChangeNotification
 - (IBAction)saveDocumentAs:(id)sender;
 - (IBAction)performComparisonFindAction:(id)sender;
 - (IBAction)useSelectionForReplace:(id)sender;
+- (void)scheduleDiffUpdate;
 - (BOOL)hasUnsavedChanges;
 - (void)reviewUnsavedChangesWithCompletionHandler:(void(^)(BOOL shouldClose))completionHandler;
 @end
