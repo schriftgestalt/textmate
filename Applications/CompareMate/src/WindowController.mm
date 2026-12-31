@@ -1465,10 +1465,15 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 		[self.splitViewController.splitView setPosition:NSWidth(self.splitViewController.splitView.bounds) / 2 ofDividerAtIndex:0];
 		[NSNotificationCenter.defaultCenter addObserver:self selector:@selector(splitViewDidResizeSubviews:) name:NSSplitViewDidResizeSubviewsNotification object:self.splitViewController.splitView];
 
+		// Loading may show a sheet (e.g. to ask for the encoding), and a window can only show one at a time, so load the files one after the other.
+		void (^loadRight)(void) = ^{
+			if(rightPath)
+				[self loadDocumentAtPath:rightPath intoDocumentView:self.rightDocumentView sideName:@"Right" completionHandler:nil];
+		};
 		if(leftPath)
-			[self loadDocumentAtPath:leftPath intoDocumentView:self.leftDocumentView sideName:@"Left"];
-		if(rightPath)
-			[self loadDocumentAtPath:rightPath intoDocumentView:self.rightDocumentView sideName:@"Right"];
+			[self loadDocumentAtPath:leftPath intoDocumentView:self.leftDocumentView sideName:@"Left" completionHandler:loadRight];
+		else
+			loadRight();
 		[self startObservingComparedFiles];
 
 		[self invalidateRestorableState];
@@ -2361,7 +2366,7 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 	}
 }
 
-- (void)loadDocumentAtPath:(NSString*)path intoDocumentView:(OakDocumentView*)documentView sideName:(NSString*)sideName
+- (void)loadDocumentAtPath:(NSString*)path intoDocumentView:(OakDocumentView*)documentView sideName:(NSString*)sideName completionHandler:(void (^)(void))completionHandler
 {
 	BOOL isDirectory = NO;
 	if(![NSFileManager.defaultManager fileExistsAtPath:path isDirectory:&isDirectory])
@@ -2379,6 +2384,8 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 			self.rightDocumentLoaded = YES;
 		[self scheduleDiffUpdate];
 		[document close];
+		if(completionHandler)
+			completionHandler();
 		return;
 	}
 
@@ -2403,8 +2410,14 @@ static void AppendCharacterDifferences (NSString* leftLine, NSString* rightLine,
 			alert.alertStyle = NSAlertStyleCritical;
 			alert.messageText = [NSString stringWithFormat:@"Couldn’t open the %@ file", sideName];
 			alert.informativeText = errorMessage.length ? errorMessage : path;
-			[alert beginSheetModalForWindow:self.window completionHandler:nil];
+			[alert beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse) {
+				if(completionHandler)
+					completionHandler();
+			}];
+			return;
 		}
+		if(completionHandler)
+			completionHandler();
 	}];
 }
 
