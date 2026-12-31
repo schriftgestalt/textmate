@@ -13,18 +13,16 @@ static double const  kGrowFinishTime = 0.10;
 static double const  kFadeStartTime  = 0.35;
 static double const  kFadeFinishTime = 0.70;
 
-// The pop-out is a view on top of the view it highlights, drawing each step
-// of its animation itself: it needs no window of its own, so it stays where
-// it belongs and never changes which window is key.
-@interface OakPopOutView : NSView
+// The pop-out is a layer-backed view on top of the view it highlights: it
+// needs no window of its own, so it stays where it belongs and never
+// changes which window is key.
+@interface OakPopOutView : NSView <CAAnimationDelegate>
 {
-	NSRect _popOutRect;
+	CALayer* imageLayer;
+	CAShapeLayer* shapeLayer;
 	NSImage* _contentImage;
-	NSTimer* _timer;
-	NSTimeInterval _startTime;
-	BOOL _flipped;
 }
-- (instancetype)initWithFrame:(NSRect)aRect popOutRect:(NSRect)popOutRect image:(NSImage*)anImage flipped:(BOOL)flipped;
+- (instancetype)initWithFrame:(NSRect)aRect popOutRect:(NSRect)popOutRect image:(NSImage*)anImage;
 - (void)startAnimation;
 - (void)stopAnimation;
 @end
@@ -60,105 +58,111 @@ void OakShowPopOutAnimation (NSView* parentView, NSRect popOutRect, NSImage* anI
 	NSRectFillUsingOperation((NSRect){ NSZeroPoint, [anImage size] }, NSCompositingOperationSourceAtop);
 	[anImage unlockFocus];
 
-	OakPopOutView* aView = [[OakPopOutView alloc] initWithFrame:viewRect popOutRect:popOutRect image:anImage flipped:parentView.isFlipped];
+	OakPopOutView* aView = [[OakPopOutView alloc] initWithFrame:viewRect popOutRect:popOutRect image:anImage];
 	[parentView addSubview:aView positioned:NSWindowAbove relativeTo:nil];
 	[PreviousViews() addObject:aView];
 	[aView startAnimation];
 }
 
 @implementation OakPopOutView
-- (instancetype)initWithFrame:(NSRect)aRect popOutRect:(NSRect)popOutRect image:(NSImage*)anImage flipped:(BOOL)flipped
+- (instancetype)initWithFrame:(NSRect)aRect popOutRect:(NSRect)popOutRect image:(NSImage*)anImage
 {
 	if(self = [super initWithFrame:aRect])
 	{
-		_popOutRect   = popOutRect;
 		_contentImage = anImage;
-		_flipped      = flipped;
+
+		CGPathRef path;
+		NSRect shapeRect = popOutRect;
+		shapeRect.origin = CGPointZero;
+		shapeRect = CGRectInset(shapeRect, 0.25, 0.25);
+		BOOL rectTooSmallToBeRounded = NSWidth(shapeRect) < 2 * kRectXRadius || NSHeight(shapeRect) < 2 * kRectYRadius;
+		if(rectTooSmallToBeRounded)
+				path = CGPathCreateWithRect(shapeRect, NULL);
+		else	path = CGPathCreateWithRoundedRect(shapeRect, kRectXRadius, kRectYRadius, NULL);
+
+		[self setWantsLayer:YES];
+
+		shapeLayer = [CAShapeLayer layer];
+		shapeLayer.frame = popOutRect;
+		shapeLayer.fillColor = [[NSColor yellowColor] CGColor];
+		shapeLayer.strokeColor = [[NSColor colorWithCalibratedWhite:0 alpha:0.1] CGColor];
+		shapeLayer.lineWidth = 0.5;
+		shapeLayer.path = path;
+		shapeLayer.shadowOpacity = 0.25;
+		shapeLayer.shadowRadius = kShadowRadius;
+		shapeLayer.shadowOffset = CGSizeMake(0, -1);
+		[self.layer addSublayer:shapeLayer];
+
+		imageLayer = [CALayer layer];
+		imageLayer.contents = anImage;
+		imageLayer.bounds = CGRectMake(0, 0, anImage.size.width, anImage.size.height);
+		imageLayer.position = CGPointMake(CGRectGetMidX(shapeLayer.bounds), CGRectGetMidY(shapeLayer.bounds));
+		[shapeLayer addSublayer:imageLayer];
+
+		CFRelease(path);
 	}
 	return self;
 }
 
-- (BOOL)isFlipped                     { return _flipped; }
-- (BOOL)isOpaque                      { return NO; }
 - (NSView*)hitTest:(NSPoint)aPoint    { return nil; }
 - (BOOL)accessibilityIsIgnored        { return YES; }
 
+- (void)viewDidMoveToWindow
+{
+	if(!self.window)
+	{
+		[self stopAnimation];
+		return;
+	}
+
+	CGFloat scaleFactor = self.window.screen.backingScaleFactor;
+	if(scaleFactor)
+		imageLayer.contents = [_contentImage layerContentsForContentsScale:scaleFactor];
+}
+
 - (void)startAnimation
 {
-	_startTime = NSDate.timeIntervalSinceReferenceDate;
-	_timer = [NSTimer timerWithTimeInterval:1.0/60 target:self selector:@selector(step:) userInfo:nil repeats:YES];
-	[NSRunLoop.currentRunLoop addTimer:_timer forMode:NSRunLoopCommonModes];
+	static CAAnimationGroup* animationGroup; // Animations are copied; we'll reuse one
+	static dispatch_once_t onceToken = 0;
+	dispatch_once(&onceToken, ^{
+		CABasicAnimation* grow = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
+		grow.beginTime = kGrowStartTime;
+		grow.duration = (kGrowFinishTime-kGrowStartTime)/2;
+		grow.fromValue = @1;
+		grow.toValue = @(kMaxScale);
+		grow.autoreverses = YES;
+		grow.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn];
+
+		CABasicAnimation* fade = [CABasicAnimation animationWithKeyPath:@"opacity"];
+		fade.beginTime = kFadeStartTime;
+		fade.duration = kFadeFinishTime-kFadeStartTime;
+		fade.fromValue = @1;
+		fade.toValue = @0;
+		fade.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
+
+		animationGroup = [CAAnimationGroup new];
+		animationGroup.animations = @[grow, fade];
+		animationGroup.duration = kFadeFinishTime;
+		animationGroup.fillMode = kCAFillModeForwards;
+		animationGroup.removedOnCompletion = NO;
+	});
+
+	animationGroup.delegate = self; // Listen for animationDidStop:finished:
+	animationGroup.speed = 1;
+	[shapeLayer addAnimation:animationGroup forKey:nil];
+	animationGroup.delegate = nil;
 }
 
 - (void)stopAnimation
 {
-	[_timer invalidate];
-	_timer = nil;
-	[self removeFromSuperview];
+	[shapeLayer removeAllAnimations]; // Releases the animation which holds a strong reference to its delegate (us)
 	[PreviousViews() removeObject:self];
+	[self removeFromSuperview];
 }
 
-- (void)step:(NSTimer*)aTimer
+- (void)animationDidStop:(CAAnimation*)theAnimation finished:(BOOL)flag
 {
-	if(NSDate.timeIntervalSinceReferenceDate - _startTime >= kFadeFinishTime)
-			[self stopAnimation];
-	else	[self setNeedsDisplay:YES];
-}
-
-static CGFloat ease_in (CGFloat t)        { return t * t; }
-static CGFloat ease_in_out (CGFloat t)    { return t < 0.5 ? 2 * t * t : 1 - 2 * (1 - t) * (1 - t); }
-
-- (void)drawRect:(NSRect)aRect
-{
-	double const elapsed = NSDate.timeIntervalSinceReferenceDate - _startTime;
-
-	// Grow to kMaxScale and back during the first tenth of a second.
-	double const growHalf = (kGrowFinishTime - kGrowStartTime) / 2;
-	double const growTime = elapsed - kGrowStartTime;
-	CGFloat scale = 1;
-	if(growTime > 0 && growTime < 2 * growHalf)
-		scale = 1 + (kMaxScale - 1) * ease_in(growTime < growHalf ? growTime / growHalf : 2 - growTime / growHalf);
-
-	// Then stay a while and fade out.
-	CGFloat alpha = 1;
-	if(elapsed >= kFadeFinishTime)
-		alpha = 0;
-	else if(elapsed > kFadeStartTime)
-		alpha = 1 - ease_in_out((elapsed - kFadeStartTime) / (kFadeFinishTime - kFadeStartTime));
-	if(alpha <= 0)
-		return;
-
-	NSRect shapeRect = NSInsetRect(_popOutRect, 0.25, 0.25);
-	NSPoint center = NSMakePoint(NSMidX(shapeRect), NSMidY(shapeRect));
-	shapeRect.size.width  *= scale;
-	shapeRect.size.height *= scale;
-	shapeRect.origin = NSMakePoint(center.x - NSWidth(shapeRect)/2, center.y - NSHeight(shapeRect)/2);
-
-	BOOL rectTooSmallToBeRounded = NSWidth(shapeRect) < 2 * kRectXRadius || NSHeight(shapeRect) < 2 * kRectYRadius;
-	NSBezierPath* path = rectTooSmallToBeRounded ? [NSBezierPath bezierPathWithRect:shapeRect] : [NSBezierPath bezierPathWithRoundedRect:shapeRect xRadius:kRectXRadius yRadius:kRectYRadius];
-
-	[NSGraphicsContext saveGraphicsState];
-	NSShadow* shadow = [[NSShadow alloc] init];
-	shadow.shadowColor      = [NSColor colorWithCalibratedWhite:0 alpha:0.25 * alpha];
-	shadow.shadowBlurRadius = kShadowRadius;
-	shadow.shadowOffset     = NSMakeSize(0, -1);
-	[shadow set];
-	[[NSColor.yellowColor colorWithAlphaComponent:alpha] setFill];
-	[path fill];
-	[NSGraphicsContext restoreGraphicsState];
-
-	[[NSColor colorWithCalibratedWhite:0 alpha:0.1 * alpha] setStroke];
-	path.lineWidth = 0.5;
-	[path stroke];
-
-	NSSize imageSize = _contentImage.size;
-	NSRect imageRect = NSMakeRect(center.x - imageSize.width * scale / 2, center.y - imageSize.height * scale / 2, imageSize.width * scale, imageSize.height * scale);
-	[_contentImage drawInRect:imageRect fromRect:NSZeroRect operation:NSCompositingOperationSourceOver fraction:alpha respectFlipped:YES hints:nil];
-}
-
-- (void)viewDidMoveToWindow
-{
-	if(!self.window && _timer)
+	if(flag)
 		[self stopAnimation];
 }
 @end
